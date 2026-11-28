@@ -221,6 +221,10 @@ Los sonidos de `Assets/Audio` son sintetizados por nosotros (no tienen licencia 
 | F5 *(depuración)* | Terminar la partida ya (timbre) |
 | F6 / F7 *(depuración)* | Usar la herramienta actual contra el colado / el inocente más cercano (si está a tiro) |
 
+### Historia de apertura (GDD 2.1)
+
+Tienes parcial a la 1:00 p. m. y para llegar comido debes **servirte antes de las 12:30**; eres el #40 de la fila y cada colado que entra delante te retrasa 30 s. Antes de la pantalla de reglas salen cinco viñetas mientras la cámara recorre la fila (clic o Enter avanza, Esc salta; solo se ven la primera vez de cada sesión). Durante la partida, bajo el reloj, el HUD muestra a qué hora te servirías (verde, amarillo o rojo según el límite), y los resultados dicen si llegaste a tiempo al parcial. Los textos de las viñetas y la hora límite están en `PartidaConfig` (`historiaApertura`, `minutoLimiteParcial`).
+
 ### Reglas implementadas (GDD 6 y 10)
 
 - **Paciencia** empieza en 100: −15 por falso positivo, −5 por actuar sobre un Asegurado, +2 por expulsar a un colado que iba a la zona caliente. En 0 la fila **te saca a ti**: derrota.
