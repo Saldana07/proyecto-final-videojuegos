@@ -42,6 +42,15 @@ public static class Puntaje
     public static float MinutosAlmuerzo(int puesto, int infiltradosDelante, float minutosPorPersona = 0.5f) =>
         minutosPorPersona * (Mathf.Max(0, puesto) + Mathf.Max(0, infiltradosDelante));
 
+    // Qué pasó con el parcial de la 1:00 según la hora en que se sirvió (GDD 2.1).
+    public static string Parcial(float minutoServido, int minutoLimite, bool derrota)
+    {
+        if (derrota) return "te quedaste sin almuerzo y llegaste tarde al parcial";
+        if (minutoServido <= minutoLimite - 5) return "llegaste comido y con tiempo al parcial";
+        if (minutoServido <= minutoLimite) return "llegaste justo al parcial, comiendo a las carreras";
+        return "llegaste tarde al parcial";
+    }
+
     // 600 → "10:00 a. m.", 750 → "12:30 p. m.", 790 → "1:10 p. m."
     public static string Hora(float minutosDelDia)
     {
