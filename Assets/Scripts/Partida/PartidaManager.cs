@@ -57,12 +57,27 @@ public class PartidaManager : MonoBehaviour
     public ResultadoPartida Resultado { get; private set; }
     public float Velocidad { get; private set; } = 1f;   // F4 en depuración
 
+    // Escena de apertura (GDD 2.1): viñetas antes de la pantalla de reglas. Se ve una vez por sesión.
+    public int PasoHistoria { get; private set; }
+    public int TotalHistoria => Cfg.historiaApertura != null ? Cfg.historiaApertura.Length : 0;
+    public bool EnHistoria => Estado == EstadoPartida.Intro && PasoHistoria < TotalHistoria;
+    public string TextoHistoria => EnHistoria ? Cfg.historiaApertura[PasoHistoria] : "";
+    public event Action HistoriaCambiada;
+    static bool historiaVista;
+    CamaraIsometrica camIso;
+    Transform foco;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ReiniciarEstatico() => historiaVista = false;   // también sin recarga de dominio en el editor
+
     public PartidaConfig Cfg => config != null ? config : (configPorDefecto ??= ScriptableObject.CreateInstance<PartidaConfig>());
     public float Progreso => Mathf.Clamp01(Segundos / Mathf.Max(1f, Cfg.duracion));
     public float MinutoDeJuego => Puntaje.MinutoDeJuego(Segundos, Cfg.duracion, Cfg.minutoInicio, Cfg.minutoFin);
     public string HoraTexto => Puntaje.Hora(MinutoDeJuego);
     // Puesto del protagonista en la fila real (#40 del GDD con la fila de 20 de la escena).
     public int PuestoJugador => (fila != null ? fila.puestoJugador + 1 : 11) + Cfg.personasMasAdelante;
+    // Hora (en minutos del día) en que se serviría el almuerzo con los infiltrados de ahora.
+    public float MinutoServidoEstimado => Cfg.minutoFin + Puntaje.MinutosAlmuerzo(PuestoJugador, Stats.infiltradosDelante, Cfg.minutosPorPersona);
 
     public event Action<EstadoPartida> EstadoCambiado;
     public event Action<EventoPartida, Estudiante, string> Evento;   // texto corto para el aviso
@@ -124,7 +139,9 @@ public class PartidaManager : MonoBehaviour
 
     void Start()
     {
-        if (saltarIntro) Empezar();
+        if (saltarIntro || historiaVista) PasoHistoria = TotalHistoria;
+        if (saltarIntro) { Empezar(); return; }
+        if (EnHistoria) IniciarHistoria();
     }
 
     // =============================== Flujo ===============================
@@ -135,9 +152,15 @@ public class PartidaManager : MonoBehaviour
         switch (Estado)
         {
             case EstadoPartida.Intro:
-                if (Pulso(kb?.enterKey) || Pulso(kb?.spaceKey) || Pulso(kb?.numpadEnterKey) ||
-                    (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame))
-                    Empezar();
+                bool avanzar = Pulso(kb?.enterKey) || Pulso(kb?.spaceKey) || Pulso(kb?.numpadEnterKey) ||
+                               (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+                if (EnHistoria)
+                {
+                    if (Pulso(kb?.escapeKey)) TerminarHistoria();
+                    else if (avanzar) AvanzarHistoria();
+                    MoverFoco();
+                }
+                else if (avanzar) Empezar();
                 break;
 
             case EstadoPartida.Jugando:
@@ -159,6 +182,65 @@ public class PartidaManager : MonoBehaviour
     }
 
     static bool Pulso(UnityEngine.InputSystem.Controls.KeyControl k) => k != null && k.wasPressedThisFrame;
+
+    // =============================== Historia de apertura ===============================
+
+    void IniciarHistoria()
+    {
+        camIso = FindAnyObjectByType<CamaraIsometrica>();
+        if (camIso != null && fila != null)
+        {
+            foco = new GameObject("Foco de la historia").transform;
+            foco.position = PuntoFoco(PasoHistoria);
+            camIso.objetivo = foco;
+            camIso.ActualizarAhora();
+        }
+        HistoriaCambiada?.Invoke();
+    }
+
+    public void AvanzarHistoria()
+    {
+        if (!EnHistoria) return;
+        PasoHistoria++;
+        if (PasoHistoria >= TotalHistoria) TerminarHistoria();
+        else HistoriaCambiada?.Invoke();
+    }
+
+    public void TerminarHistoria()
+    {
+        PasoHistoria = TotalHistoria;
+        historiaVista = true;
+        if (camIso != null && jugador != null)
+        {
+            camIso.objetivo = jugador.transform;
+            camIso.ActualizarAhora();
+        }
+        if (foco != null) Destroy(foco.gameObject);
+        HistoriaCambiada?.Invoke();
+    }
+
+    // La cámara recorre la fila: tu puesto, la puerta, la zona caliente, tu puesto y tú.
+    Vector3 PuntoFoco(int paso)
+    {
+        if (fila == null) return jugador != null ? jugador.transform.position : Vector3.zero;
+        int tuyo = Mathf.Clamp(fila.puestoJugador, 0, fila.Cantidad - 1);
+        switch (paso)
+        {
+            case 1: return fila.Posicion(0);
+            case 2: return fila.Posicion(tuyo / 2);
+            case 4: return jugador != null ? jugador.transform.position : fila.Posicion(tuyo);
+            default: return fila.Posicion(tuyo);
+        }
+    }
+
+    // El tiempo del juego está detenido en la intro: la cámara se mueve con tiempo real.
+    void MoverFoco()
+    {
+        if (foco == null || camIso == null) return;
+        Vector3 destino = PuntoFoco(PasoHistoria);
+        foco.position = Vector3.Lerp(foco.position, destino, 1f - Mathf.Exp(-3f * Time.unscaledDeltaTime));
+        camIso.ActualizarAhora();
+    }
 
     public void Empezar()
     {
