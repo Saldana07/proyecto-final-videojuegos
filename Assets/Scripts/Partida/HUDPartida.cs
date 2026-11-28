@@ -29,7 +29,7 @@ public class HUDPartida : MonoBehaviour
     Camera cam;
 
     // Arriba
-    Text reloj, fase, txtPaciencia, txtEscandalo, txtStats;
+    Text reloj, fase, txtAlmuerzo, txtPaciencia, txtEscandalo, txtStats;
     Image barraPaciencia, barraEscandalo, barraDia, destelloPaciencia;
     float pacienciaMostrada = -1f;
 
@@ -52,7 +52,8 @@ public class HUDPartida : MonoBehaviour
     float bannerVida;
 
     // Pantallas
-    GameObject panelIntro, panelPausa, panelFin;
+    GameObject panelIntro, panelPausa, panelFin, panelHistoria;
+    Text historiaTexto, historiaPaso;
     Text finTitulo, finRango, finEfectividad, finCuerpo, finAlmuerzo;
     Text txtFps;
     bool verFps;
@@ -73,6 +74,7 @@ public class HUDPartida : MonoBehaviour
         if (partida != null)
         {
             partida.EstadoCambiado += AlEstado;
+            partida.HistoriaCambiada += AlCambiarHistoria;
             partida.Evento += AlEvento;
         }
     }
@@ -83,6 +85,7 @@ public class HUDPartida : MonoBehaviour
         if (partida != null)
         {
             partida.EstadoCambiado -= AlEstado;
+            partida.HistoriaCambiada -= AlCambiarHistoria;
             partida.Evento -= AlEvento;
         }
     }
@@ -128,18 +131,22 @@ public class HUDPartida : MonoBehaviour
         txtFps.gameObject.SetActive(false);
 
         ConstruirIntro();
+        ConstruirHistoria();
         ConstruirPausa();
         ConstruirFin();
     }
 
     void ConstruirReloj()
     {
-        var p = UIFabrica.Nodo("Reloj", raiz, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(360f, 118f));
+        var p = UIFabrica.Nodo("Reloj", raiz, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(360f, 148f));
         UIFabrica.Imagen(p, Panel);
         reloj = UIFabrica.Texto(UIFabrica.Nodo("Hora", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(360f, 64f)),
             "10:00 a. m.", 52, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
         fase = UIFabrica.Texto(UIFabrica.Nodo("Fase", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -68f), new Vector2(360f, 30f)),
             "", 24, TextAnchor.MiddleCenter, Amarillo);
+        // El porqué de la partida (GDD 2.1): a qué hora te servirías con los colados de ahora.
+        txtAlmuerzo = UIFabrica.Texto(UIFabrica.Nodo("Almuerzo", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -98f), new Vector2(360f, 28f)),
+            "", 22, TextAnchor.MiddleCenter, Color.white);
         var fondo = UIFabrica.Nodo("Día", p, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(320f, 8f));
         UIFabrica.Imagen(fondo, new Color(1f, 1f, 1f, 0.15f));
         barraDia = UIFabrica.Barra(UIFabrica.Estirar(UIFabrica.Nodo("Avance", fondo, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)), Amarillo);
@@ -192,6 +199,11 @@ public class HUDPartida : MonoBehaviour
             28, TextAnchor.MiddleCenter, Tenue);
 
         sb.Clear();
+        var cfg = partida != null ? partida.Cfg : null;
+        if (cfg != null)
+            sb.Append("<b>Tu objetivo</b>\nServirte antes de las ").Append(Puntaje.Hora(cfg.minutoLimiteParcial))
+              .Append(" para llegar comido al parcial de la 1:00. Cada colado que se mete delante de ti te retrasa ")
+              .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s.\n\n");
         sb.Append("<b>La regla de oro</b>\n");
         sb.Append("Un colado solo es vulnerable mientras se mete: anillo <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">amarillo</color> (se acerca) o ");
         sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Cuando ya quedó adentro, es intocable.\n\n");
@@ -213,6 +225,37 @@ public class HUDPartida : MonoBehaviour
         var empezar = UIFabrica.Texto(UIFabrica.Nodo("Empezar", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 190f), new Vector2(1400f, 60f)),
             "Clic o Enter para empezar", 40, TextAnchor.MiddleCenter, Amarillo, FontStyle.Bold);
         empezar.gameObject.AddComponent<Parpadeo>();
+    }
+
+    // Escena de apertura: la escena se ve detrás y el texto va en un recuadro abajo.
+    void ConstruirHistoria()
+    {
+        panelHistoria = Pantalla("Historia", 0.35f);
+        var t = panelHistoria.transform;
+        var caja = UIFabrica.Nodo("Recuadro", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1400f, 260f));
+        UIFabrica.Imagen(caja, new Color(0.05f, 0.06f, 0.09f, 0.92f));
+        UIFabrica.Imagen(UIFabrica.Nodo("Borde", caja, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1400f, 6f)), Amarillo);
+        historiaTexto = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", caja, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 40f),
+            "", 38, TextAnchor.MiddleLeft, Color.white);
+        historiaTexto.lineSpacing = 1.15f;
+        historiaPaso = UIFabrica.Texto(UIFabrica.Nodo("Paso", caja, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 12f), new Vector2(700f, 34f)),
+            "", 22, TextAnchor.LowerRight, Tenue);
+        var seguir = UIFabrica.Texto(UIFabrica.Nodo("Seguir", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(900f, 36f)),
+            "Clic o Enter para seguir  ·  Esc para saltar", 24, TextAnchor.MiddleCenter, Amarillo);
+        seguir.gameObject.AddComponent<Parpadeo>();
+    }
+
+    void AlCambiarHistoria()
+    {
+        if (partida == null) return;
+        bool intro = partida.Estado == EstadoPartida.Intro;
+        panelHistoria.SetActive(intro && partida.EnHistoria);
+        panelIntro.SetActive(intro && !partida.EnHistoria);
+        if (partida.EnHistoria)
+        {
+            historiaTexto.text = partida.TextoHistoria;
+            historiaPaso.text = $"{partida.PasoHistoria + 1} / {partida.TotalHistoria}";
+        }
     }
 
     void ConstruirPausa()
@@ -331,6 +374,10 @@ public class HUDPartida : MonoBehaviour
         reloj.text = partida.HoraTexto;
         fase.text = partida.FaseActual + (partida.Velocidad > 1f ? $"   (x{partida.Velocidad:0})" : "");
         barraDia.fillAmount = partida.Progreso;
+        float servido = partida.MinutoServidoEstimado;
+        int limite = partida.Cfg.minutoLimiteParcial;
+        txtAlmuerzo.text = $"Te sirves: <b>{Puntaje.Hora(servido)}</b>";
+        txtAlmuerzo.color = servido <= limite - 5 ? Verde : servido <= limite ? Amarillo : Rojo;
 
         float max = Mathf.Max(1f, partida.Cfg.pacienciaInicial);
         float p = partida.Paciencia / max;
@@ -542,7 +589,8 @@ public class HUDPartida : MonoBehaviour
 
     void AlEstado(EstadoPartida estado)
     {
-        panelIntro.SetActive(estado == EstadoPartida.Intro);
+        panelIntro.SetActive(estado == EstadoPartida.Intro && !partida.EnHistoria);
+        panelHistoria.SetActive(estado == EstadoPartida.Intro && partida.EnHistoria);
         panelPausa.SetActive(estado == EstadoPartida.Pausa);
         panelFin.SetActive(estado == EstadoPartida.Terminada);
         // Las herramientas solo estorban detrás de la intro y de los resultados.
@@ -573,13 +621,15 @@ public class HUDPartida : MonoBehaviour
         if (r.dignidadBonus > 0) sb.Append("  (incluye +").Append(r.dignidadBonus).Append(" por el rango)");
         finCuerpo.text = sb.ToString();
 
-        string hora = Puntaje.Hora(partida.Cfg.minutoFin + r.minutosAlmuerzo);
+        float servido = partida.Cfg.minutoFin + r.minutosAlmuerzo;
+        string hora = Puntaje.Hora(servido);
         string sinTi = Puntaje.Hora(partida.Cfg.minutoFin + r.minutosSinTi);
+        string parcial = Puntaje.Parcial(servido, partida.Cfg.minutoLimiteParcial, partida.Derrota);
         finAlmuerzo.text = partida.Derrota
-            ? $"Te sacaron de la fila: hoy almuerzas de último. Tu puesto era el #{partida.PuestoJugador}."
+            ? $"Te sacaron de la fila: {parcial}."
             : r.minutosSinTi > r.minutosAlmuerzo + 0.01f
-                ? $"Gracias a tu vigilancia almorzaste a las {hora} Sin ti habría sido a las {sinTi}"
-                : $"Eras el #{partida.PuestoJugador} de la fila: almorzaste a las {hora}";
+                ? $"Te serviste a las {hora} y {parcial}. Sin ti habría sido a las {sinTi}"
+                : $"Te serviste a las {hora} y {parcial}.";
     }
 }
 
