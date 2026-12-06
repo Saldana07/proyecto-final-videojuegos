@@ -94,13 +94,35 @@ public class CamaraIsometrica : MonoBehaviour
         }
     }
 
+    // Juice (GDD 8): sacudida corta cuando una herramienta alcanza a alguien.
+    static float sacudidaHasta, sacudidaFuerza, sacudidaDuracion;
+    Vector3 posSuave;
+    bool hayPosSuave;
+
+    public static void Sacudir(float fuerza, float duracion)
+    {
+        if (Time.time < sacudidaHasta && fuerza < sacudidaFuerza) return;
+        sacudidaFuerza = fuerza;
+        sacudidaDuracion = duracion;
+        sacudidaHasta = Time.time + duracion;
+    }
+
     void Colocar(bool inmediato)
     {
         if (objetivo == null) return;
         Quaternion rot = Quaternion.Euler(inclinacion, giro, 0f);
         Vector3 pos = objetivo.position + Vector3.up - rot * Vector3.forward * distancia;
-        transform.SetPositionAndRotation(
-            inmediato ? pos : Vector3.SmoothDamp(transform.position, pos, ref vel, suavizado), rot);
+        if (inmediato || !hayPosSuave) { posSuave = pos; hayPosSuave = true; }
+        else posSuave = Vector3.SmoothDamp(posSuave, pos, ref vel, suavizado);
+        // La sacudida se suma aparte, así no ensucia el suavizado.
+        Vector3 sacudida = Vector3.zero;
+        if (Time.time < sacudidaHasta)
+        {
+            float k = (sacudidaHasta - Time.time) / Mathf.Max(0.01f, sacudidaDuracion);
+            Vector2 r = Random.insideUnitCircle * sacudidaFuerza * k;
+            sacudida = rot * new Vector3(r.x, r.y, 0f);
+        }
+        transform.SetPositionAndRotation(posSuave + sacudida, rot);
         if (cam == null) cam = GetComponent<Camera>();
         if (cam.orthographicSize != tamano) cam.orthographicSize = tamano;
     }

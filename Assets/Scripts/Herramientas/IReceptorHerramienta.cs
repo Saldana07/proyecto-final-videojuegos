@@ -9,6 +9,15 @@ public struct ImpactoHerramienta
     public float frenarSegundos;  // freno para quien NO es débil (agua: 1 s)
     public Vector3 origen;        // desde dónde se usó (para que el colado huya en sentido contrario)
     public GameObject usuario;    // el protagonista
+    // Herramientas de bajo riesgo (silbato, cámara): alcanzar a un inocente o a un Asegurado
+    // no cuenta como ataque, así que no resta Paciencia (GDD 8: "casi no afecta Paciencia").
+    public bool sinCastigo;
+    // Silbato: rompe el trato entre un colado y su cómplice (GDD 7.1). Lo usa el Estudiante.
+    public bool rompeTratos;
+    // Cámara: deja al colado marcado con Evidencia (Estudiante.TieneEvidencia) y le quita
+    // esta fracción de velocidad (0,5 = va 50 % más lento) mientras siga en el juego.
+    public bool marcaEvidencia;
+    public float ralentizar;
 }
 
 // Todo lo que puede ser alcanzado por una herramienta implementa esta interfaz.

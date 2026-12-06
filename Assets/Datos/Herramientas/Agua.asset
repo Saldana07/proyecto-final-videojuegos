@@ -16,6 +16,7 @@ MonoBehaviour:
   nombre: Botella de agua
   icono: {fileID: 0}
   color: {r: 0.3, g: 0.7, b: 1, a: 1}
+  diaDesbloqueo: 0
   alcance: 3
   aperturaCono: 45
   radioRayo: 0.35
@@ -24,12 +25,36 @@ MonoBehaviour:
     m_Bits: 0
   recarga: 0.4
   municionMax: 6
+  duracionEfecto: 0
   segundosPorRelleno: 0.4
   verguenza: 0
   frenarSegundos: 1
+  sinCastigo: 0
+  rompeTratos: 0
+  marcaEvidencia: 0
+  ralentizar: 0
   sonidoUso: {fileID: 0}
   sonidoVacio: {fileID: 0}
   sonidoRelleno: {fileID: 0}
   volumen: 1
   materialEfecto: {fileID: 2100000, guid: d42ac14090776ec47bfd6d3248441445, type: 2}
   efectoPrefab: {fileID: 0}
+  mejoras:
+  - nombre: "Agua a presi\xF3n"
+    descripcion: +2 m de alcance
+    costo: 40
+    alcance: 2
+    apertura: 0
+    recarga: 0
+    municion: 0
+    frenar: 0
+    duracion: 0
+  - nombre: Botella grande
+    descripcion: +3 cargas
+    costo: 30
+    alcance: 0
+    apertura: 0
+    recarga: 0
+    municion: 3
+    frenar: 0
+    duracion: 0

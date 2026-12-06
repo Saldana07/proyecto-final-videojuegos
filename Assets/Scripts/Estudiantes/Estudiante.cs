@@ -36,6 +36,8 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     public int Puesto { get; private set; } = -1;        // puesto reservado u ocupado en la fila
     public bool EnZonaCaliente => Fila.Instancia != null && Puesto >= 0 && Fila.Instancia.EsZonaCaliente(Puesto);
     public float MultiplicadorVentana { get; set; } = 1f; // Estampida: 0,7 (ventanas 30 % más cortas)
+    // Lo fotografió la cámara de Carlos: va más lento y Derecho ya no puede argumentar (GDD 7.2).
+    public bool TieneEvidencia { get; private set; }
 
     static readonly int IdBaseColor = Shader.PropertyToID("_BaseColor");
     static readonly int IdColor = Shader.PropertyToID("_Color");
@@ -157,8 +159,20 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         if (Estado == EstadoEstudiante.Expulsado || Estado == EstadoEstudiante.Desistido) return;
         destello = 0.25f;
 
-        if (EsInocente) { OnFalsoPositivo?.Invoke(this); return; }
-        if (Estado == EstadoEstudiante.Asegurado) { OnActuoSobreAsegurado?.Invoke(this); return; }
+        if (EsInocente || Estado == EstadoEstudiante.Asegurado)
+        {
+            // Silbato y cámara (sinCastigo): no cuentan como ataque. El silbato igual detiene
+            // al inocente que viene caminando (GDD 8: "detiene 2 s a todos").
+            if (impacto.sinCastigo)
+            {
+                if (Estado != EstadoEstudiante.Asegurado && impacto.frenarSegundos > 0f)
+                    frenadoHasta = Mathf.Max(frenadoHasta, Time.time + impacto.frenarSegundos);
+                return;
+            }
+            if (EsInocente) OnFalsoPositivo?.Invoke(this);
+            else OnActuoSobreAsegurado?.Invoke(this);
+            return;
+        }
 
         // Colado en Merodeo, Aproximación o Intento: aquí sí se puede actuar.
         if (facultad != null && impacto.tipo == facultad.resistencia) return;                  // no le hace nada
@@ -166,6 +180,11 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
 
         Verguenza = Mathf.Min(100f, Verguenza + impacto.verguenza);
         if (Verguenza >= 100f) { Expulsar(impacto.origen); return; }
+        if (impacto.marcaEvidencia && !TieneEvidencia)
+        {
+            TieneEvidencia = true;
+            if (agente != null) agente.speed *= 1f - impacto.ralentizar;
+        }
         if (impacto.frenarSegundos > 0f) frenadoHasta = Mathf.Max(frenadoHasta, Time.time + impacto.frenarSegundos);
     }
 
@@ -460,6 +479,7 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     {
         if (cuerpo == null) return;
         Color c = colorCuerpo;
+        if (TieneEvidencia) c = Color.Lerp(c, Color.magenta, 0.35f);
         if (Time.time < frenadoHasta) c = Color.Lerp(c, Color.cyan, 0.6f);
         if (destello > 0f) c = Color.white;
         if (c == colorPintado) return;

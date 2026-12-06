@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22b68fcae11b99449b2c886776e717e1, type: 3}
+  m_Name: Silbato
+  m_EditorClassIdentifier: Assembly-CSharp::HerramientaData
+  tipo: 2
+  nombre: Silbato
+  icono: {fileID: 0}
+  color: {r: 0.35, g: 0.85, b: 1, a: 1}
+  diaDesbloqueo: 1
+  alcance: 2
+  aperturaCono: 45
+  radioRayo: 0.35
+  capaObjetivos:
+    serializedVersion: 2
+    m_Bits: 0
+  recarga: 8
+  municionMax: 0
+  duracionEfecto: 0
+  segundosPorRelleno: 0
+  verguenza: 20
+  frenarSegundos: 2
+  sinCastigo: 1
+  rompeTratos: 1
+  marcaEvidencia: 0
+  ralentizar: 0
+  sonidoUso: {fileID: 8300000, guid: c78b3b25da7656645992aa39550147fe, type: 3}
+  sonidoVacio: {fileID: 0}
+  sonidoRelleno: {fileID: 0}
+  volumen: 0.8
+  materialEfecto: {fileID: 2100000, guid: d42ac14090776ec47bfd6d3248441445, type: 2}
+  efectoPrefab: {fileID: 0}
+  mejoras:
+  - nombre: "Silbato de \xE1rbitro"
+    descripcion: "+1 m de \xE1rea"
+    costo: 30
+    alcance: 1
+    apertura: 0
+    recarga: 0
+    municion: 0
+    frenar: 0
+    duracion: 0
+  - nombre: Buenos pulmones
+    descripcion: "Recarga 3 s m\xE1s r\xE1pido"
+    costo: 30
+    alcance: 0
+    apertura: 0
+    recarga: -3
+    municion: 0
+    frenar: 0
+    duracion: 0
