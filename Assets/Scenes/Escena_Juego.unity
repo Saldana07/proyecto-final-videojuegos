@@ -387,6 +387,7 @@ MonoBehaviour:
   herramientas:
   - {fileID: 1666069956}
   - {fileID: 673262514}
+  - {fileID: 1516905035}
 --- !u!114 &227321594
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1465,6 +1466,51 @@ Transform:
   - {fileID: 1115504412}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1516905034
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1516905036}
+  - component: {fileID: 1516905035}
+  m_Layer: 0
+  m_Name: Silbato
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1516905035
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1516905034}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3e47015fde02d3429c39db2d81f44fd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Silbato
+  datos: {fileID: 11400000, guid: 39fcf275f3bdbfa44869fb18a8113226, type: 2}
+--- !u!4 &1516905036
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1516905034}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2066610907}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1666069954
 GameObject:
   m_ObjectHideFlags: 0
@@ -2165,6 +2211,7 @@ MonoBehaviour:
   radioVision: 0.9
   alturaCorte: 2.6
   radioCorte: 8
+  soloBajoTecho: 1
   conservarSombras: 0
   intervalo: 0.08
 --- !u!1 &2066610906
@@ -2198,6 +2245,7 @@ Transform:
   m_Children:
   - {fileID: 1666069955}
   - {fileID: 673262513}
+  - {fileID: 1516905036}
   m_Father: {fileID: 227321590}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &5197055728076618618

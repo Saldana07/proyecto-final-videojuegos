@@ -32,8 +32,12 @@ public class HerramientaData : ScriptableObject
     [Header("Efecto sobre el estudiante")]
     [Tooltip("Vergüenza que suma (0–100). Megáfono: 60.")]
     public float verguenza = 0f;
-    [Tooltip("Segundos que frena a quien no es débil. Agua: 1.")]
+    [Tooltip("Segundos que frena a quien no es débil. Agua: 1, silbato: 2.")]
     public float frenarSegundos = 0f;
+    [Tooltip("No castiga: alcanzar a un inocente o a un Asegurado no resta Paciencia (silbato, cámara).")]
+    public bool sinCastigo = false;
+    [Tooltip("Rompe tratos de cómplice (silbato).")]
+    public bool rompeTratos = false;
 
     [Header("Feedback")]
     public AudioClip sonidoUso;

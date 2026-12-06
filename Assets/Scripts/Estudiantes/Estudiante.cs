@@ -157,8 +157,20 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         if (Estado == EstadoEstudiante.Expulsado || Estado == EstadoEstudiante.Desistido) return;
         destello = 0.25f;
 
-        if (EsInocente) { OnFalsoPositivo?.Invoke(this); return; }
-        if (Estado == EstadoEstudiante.Asegurado) { OnActuoSobreAsegurado?.Invoke(this); return; }
+        if (EsInocente || Estado == EstadoEstudiante.Asegurado)
+        {
+            // Silbato y cámara (sinCastigo): no cuentan como ataque. El silbato igual detiene
+            // al inocente que viene caminando (GDD 8: "detiene 2 s a todos").
+            if (impacto.sinCastigo)
+            {
+                if (Estado != EstadoEstudiante.Asegurado && impacto.frenarSegundos > 0f)
+                    frenadoHasta = Mathf.Max(frenadoHasta, Time.time + impacto.frenarSegundos);
+                return;
+            }
+            if (EsInocente) OnFalsoPositivo?.Invoke(this);
+            else OnActuoSobreAsegurado?.Invoke(this);
+            return;
+        }
 
         // Colado en Merodeo, Aproximación o Intento: aquí sí se puede actuar.
         if (facultad != null && impacto.tipo == facultad.resistencia) return;                  // no le hace nada

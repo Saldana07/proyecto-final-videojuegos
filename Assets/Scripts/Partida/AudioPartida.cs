@@ -90,6 +90,7 @@ public class AudioPartida : MonoBehaviour
 
     void AlUsar(Herramienta h)
     {
+        if (h.datos != null && h.datos.sonidoUso != null) return; // la herramienta trae su propio sonido (Carlos)
         var clip = h.Tipo == TipoHerramienta.Agua ? agua : h.Tipo == TipoHerramienta.Megafono ? megafono : clickUI;
         Sonar(clip, 1f, Random.Range(0.95f, 1.05f));
     }

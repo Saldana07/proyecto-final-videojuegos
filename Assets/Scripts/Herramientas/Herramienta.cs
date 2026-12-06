@@ -113,13 +113,31 @@ public abstract class Herramienta : MonoBehaviour
             frenarSegundos = datos.frenarSegundos,
             origen = origen,
             usuario = usuario,
+            sinCastigo = datos.sinCastigo,
+            rompeTratos = datos.rompeTratos,
         });
         Impacto?.Invoke(this, receptor);
         return true;
     }
 
-    protected void Sonar(AudioClip clip, Vector3 donde)
+    protected void Sonar(AudioClip clip, Vector3 donde) => Sonar2D(clip, datos.volumen);
+
+    // En 2D: con la cámara isométrica lejos del jugador, un sonido 3D casi no se oye.
+    // Solo suena si la herramienta trae su propio clip en el HerramientaData; los que no
+    // traen clip los pone AudioPartida (Héctor) según el tipo.
+    static AudioSource fuente2D;
+    public static void Sonar2D(AudioClip clip, float volumen = 1f)
     {
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, donde, datos.volumen);
+        if (clip == null) return;
+        if (fuente2D == null)
+        {
+            var go = new GameObject("Sonidos de herramientas");
+            DontDestroyOnLoad(go);
+            fuente2D = go.AddComponent<AudioSource>();
+            fuente2D.playOnAwake = false;
+            fuente2D.spatialBlend = 0f;
+        }
+        fuente2D.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+        fuente2D.PlayOneShot(clip, volumen);
     }
 }

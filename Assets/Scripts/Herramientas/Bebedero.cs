@@ -41,7 +41,7 @@ public class Bebedero : MonoBehaviour
             {
                 t -= cargas * h.datos.segundosPorRelleno;
                 if (h.Rellenar(cargas) > 0 && h.datos.sonidoRelleno != null)
-                    AudioSource.PlayClipAtPoint(h.datos.sonidoRelleno, transform.position, h.datos.volumen);
+                    Herramienta.Sonar2D(h.datos.sonidoRelleno, h.datos.volumen);
             }
             acumulado[h] = t;
         }

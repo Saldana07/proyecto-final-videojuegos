@@ -46,6 +46,19 @@ public static class EfectosHerramienta
         Linea(puntos, color, 0.08f, duracion, material);
     }
 
+    // Círculo sobre el piso (área del silbato).
+    public static void Circulo(Vector3 centro, float radio, Color color, float duracion, Material material = null)
+    {
+        const int segmentos = 32;
+        var puntos = new Vector3[segmentos + 1];
+        for (int i = 0; i <= segmentos; i++)
+        {
+            float a = i * Mathf.PI * 2f / segmentos;
+            puntos[i] = centro + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radio;
+        }
+        Linea(puntos, color, 0.1f, duracion, material);
+    }
+
     static Material MaterialPorDefecto()
     {
         if (porDefecto != null) return porDefecto;
