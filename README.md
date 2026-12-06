@@ -39,6 +39,16 @@ Todo el mérito del modelado le corresponde a su autor. Muchas gracias a Cristia
 - Se cambiaron los colores de los materiales (concreto, ladrillo, metal y vidrio) y se agregaron colisiones.
 - Se añadió un suelo de césped alrededor del edificio.
 
+## Créditos de audio
+
+El sonido ambiente de la plazoleta (`Assets/Audio/Ambiente.wav`) **no es de autoría propia**:
+
+- **Grabación original:** [Air tone at a university campus quad with birds](https://pixabay.com/sound-effects/city-air-tone-at-a-university-campus-quad-with-birds-32859/), de **leonelmail** (comunidad de Freesound), publicada en Pixabay.
+- **Licencia:** [Pixabay Content License](https://pixabay.com/service/license-summary/) (uso libre, también en juegos).
+- **Cambios:** se pasó a mono, se recortó a un loop de 22,8 s con un fundido de 2 s entre el final y el principio, y se niveló el volumen.
+
+El resto de los sonidos de `Assets/Audio` son sintetizados por el equipo.
+
 ## Requisitos
 
 - **Unity 6** (versión `6000.6.3f1`) con **Universal Render Pipeline (URP)**
@@ -224,11 +234,12 @@ Implementa la parte de Héctor del reparto del GDD (sección 14.3): el GameManag
 | `Scripts/Partida/HUDPartida.cs` | HUD (reloj, barras, contadores, herramientas con recarga circular, Vergüenza e Intento sobre cada colado, flechas a colados fuera de pantalla, avisos) y pantallas de inicio, pausa y resultados |
 | `Scripts/Partida/UIFabrica.cs` | Arma la interfaz en código (uGUI), sin prefabs que choquen en Git |
 | `Scripts/Partida/AudioPartida.cs` | Sonidos en 2D: agua, megáfono, relleno, sin munición, expulsado, falso positivo, colado y timbre (el silbato, la cámara y los conos traen su sonido en su `HerramientaData`) |
+| `Scripts/Partida/AmbientePartida.cs` | Ambiente de la plazoleta en loop: sube con el avance de la partida, baja en la pausa y se apaga con el timbre |
 | `Scripts/Partida/MarcadoresFila.cs` | Arte de la fila: zona caliente pintada en el piso, "TU PUESTO #40" y la puerta del restaurante |
 | `Scripts/Partida/MedidorRendimiento.cs` | FPS en pantalla (F3) e informe `Logs/rendimiento_*.txt` al terminar cada partida |
 | `Scripts/Partida/TelemetriaPartida.cs` | Telemetría CSV del GDD: `Logs/telemetria_*.csv` con cada cambio de estado e impacto |
 
-Los sonidos de `Assets/Audio` son sintetizados por nosotros (no tienen licencia de terceros).
+Los sonidos de `Assets/Audio` son sintetizados por nosotros, salvo el ambiente de la plazoleta (ver *Créditos de audio*).
 
 ### Cómo probarlo
 
