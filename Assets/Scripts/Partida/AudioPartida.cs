@@ -54,6 +54,7 @@ public class AudioPartida : MonoBehaviour
             if (h == null) continue;
             h.Usada += AlUsar;
             h.SinMunicion += AlVacio;
+            h.SinObjetivo += AlVacio;
             h.MunicionCambiada += AlCambiarMunicion;
             municionAnterior[h] = h.Municion;
             suscritas.Add(h);
@@ -77,6 +78,7 @@ public class AudioPartida : MonoBehaviour
             if (h == null) continue;
             h.Usada -= AlUsar;
             h.SinMunicion -= AlVacio;
+            h.SinObjetivo -= AlVacio;
             h.MunicionCambiada -= AlCambiarMunicion;
         }
     }

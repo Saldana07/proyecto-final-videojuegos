@@ -50,6 +50,7 @@ public class Fila : MonoBehaviour
         public Estudiante reserva;    // quien va camino a ocuparlo
         public Estudiante ausente;    // su dueño fue al baño
         public float vacioDesde = -1f;
+        public float bloqueadoHasta;  // conos de Carlos: ningún colado lo puede reservar
         public GameObject marcador;
     }
 
@@ -117,7 +118,7 @@ public class Fila : MonoBehaviour
         for (int i = 0; i < ultimo; i++)
         {
             var p = puestos[i];
-            if (p.ocupante == null && p.reserva == null && p.ausente == null && p.vacioDesde >= 0f &&
+            if (p.ocupante == null && p.reserva == null && p.ausente == null && p.vacioDesde >= 0f && !Bloqueado(i) &&
                 Time.time - p.vacioDesde > segundosAntesDeCompactar)
             {
                 Compactar(i);
@@ -133,6 +134,32 @@ public class Fila : MonoBehaviour
     public bool EsHueco(int i) =>
         i >= 0 && i < puestos.Count && puestos[i].ocupante == null && puestos[i].reserva == null && i < UltimoOcupado();
 
+    // Conos y cinta (Carlos, GDD 8): el hueco queda cerrado para los colados unos segundos.
+    // El dueño que vuelve del baño sí puede entrar (Regresar no lo mira).
+    public bool Bloqueado(int i) => i >= 0 && i < puestos.Count && Time.time < puestos[i].bloqueadoHasta;
+
+    public bool BloquearPuesto(int i, float segundos)
+    {
+        if (!EsHueco(i)) return false;
+        puestos[i].bloqueadoHasta = Time.time + segundos;
+        return true;
+    }
+
+    // El hueco libre (sin bloquear) más cercano a un punto, o -1 si no hay ninguno a menos de radioMax.
+    public int HuecoMasCercano(Vector3 punto, float radioMax)
+    {
+        int mejor = -1;
+        float mejorDist = radioMax * radioMax;
+        for (int i = 0; i < puestos.Count; i++)
+        {
+            if (!EsHueco(i) || Bloqueado(i)) continue;
+            Vector3 d = puestos[i].pos - punto;
+            d.y = 0f;
+            if (d.sqrMagnitude <= mejorDist) { mejorDist = d.sqrMagnitude; mejor = i; }
+        }
+        return mejor;
+    }
+
     // El colado elige el hueco libre más cercano y lo aparta. -1 = no hay huecos.
     public int ReservarHueco(Estudiante e, Vector3 desde)
     {
@@ -142,7 +169,7 @@ public class Fila : MonoBehaviour
         for (int i = 0; i < ultimo; i++)
         {
             var p = puestos[i];
-            if (p.ocupante != null || p.reserva != null) continue;
+            if (p.ocupante != null || p.reserva != null || Bloqueado(i)) continue;
             float d = (p.pos - desde).sqrMagnitude;
             if (d < mejorDist) { mejorDist = d; mejor = i; }
         }

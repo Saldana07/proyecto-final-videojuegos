@@ -33,6 +33,7 @@ public abstract class Herramienta : MonoBehaviour
     public event Action<Herramienta> Usada;
     public event Action<Herramienta> SinMunicion;
     public event Action<Herramienta> MunicionCambiada;
+    public event Action<Herramienta> SinObjetivo;
     // Estático para que la telemetría (CSV) escuche todas las herramientas sin buscarlas.
     public static event Action<Herramienta, IReceptorHerramienta> Impacto;
 
@@ -63,6 +64,12 @@ public abstract class Herramienta : MonoBehaviour
 
         if (direccion.sqrMagnitude < 1e-4f) direccion = transform.forward;
         direccion.Normalize();
+        // Sin objetivo válido (conos lejos de un hueco) no se gasta nada.
+        if (!PuedeEjecutar(origen, direccion, usuario))
+        {
+            SinObjetivo?.Invoke(this);
+            return false;
+        }
 
         // Usar contra un inocente también gasta la recarga (GDD 4.3); eso lo decide quien recibe.
         Ejecutar(origen, direccion, usuario);
@@ -81,6 +88,7 @@ public abstract class Herramienta : MonoBehaviour
     }
 
     protected abstract void Ejecutar(Vector3 origen, Vector3 direccion, GameObject usuario);
+    protected virtual bool PuedeEjecutar(Vector3 origen, Vector3 direccion, GameObject usuario) => true;
 
     // Bebedero o mejoras. Devuelve cuántas cargas entraron.
     public int Rellenar(int cantidad)

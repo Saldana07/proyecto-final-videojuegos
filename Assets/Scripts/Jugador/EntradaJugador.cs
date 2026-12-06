@@ -11,6 +11,7 @@ public class EntradaJugador : MonoBehaviour
     public InputAction Mover { get; private set; }
     public InputAction Puntero { get; private set; }
     public InputAction Usar { get; private set; }
+    public InputAction Secundario { get; private set; }   // clic derecho: conos (GDD 12.1)
     public InputAction Rueda { get; private set; }
     public InputAction[] Ranuras { get; private set; }
 
@@ -30,6 +31,9 @@ public class EntradaJugador : MonoBehaviour
         Usar = new InputAction("Usar", InputActionType.Button, "<Mouse>/leftButton");
         Usar.AddBinding("<Gamepad>/rightTrigger");
 
+        Secundario = new InputAction("Secundario", InputActionType.Button, "<Mouse>/rightButton");
+        Secundario.AddBinding("<Gamepad>/leftTrigger");
+
         Rueda = new InputAction("Rueda", InputActionType.Value, "<Mouse>/scroll/y", expectedControlType: "Axis");
 
         Ranuras = new InputAction[CantidadRanuras];
@@ -44,7 +48,7 @@ public class EntradaJugador : MonoBehaviour
     void ParaCada(System.Action<InputAction> f)
     {
         if (Mover == null) return;
-        f(Mover); f(Puntero); f(Usar); f(Rueda);
+        f(Mover); f(Puntero); f(Usar); f(Secundario); f(Rueda);
         foreach (var r in Ranuras) f(r);
     }
 }

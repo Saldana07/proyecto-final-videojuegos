@@ -26,6 +26,8 @@ public class HerramientaData : ScriptableObject
     public float recarga = 0.5f;
     [Tooltip("Cargas máximas. 0 = munición infinita. Agua: 6.")]
     public int municionMax = 0;
+    [Tooltip("Segundos que dura lo que deja la herramienta. Conos: 15.")]
+    public float duracionEfecto = 0f;
     [Tooltip("Segundos parado en el bebedero por cada carga. 0 = no se rellena ahí.")]
     public float segundosPorRelleno = 0f;
 

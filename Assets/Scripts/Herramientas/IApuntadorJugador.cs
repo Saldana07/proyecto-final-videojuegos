@@ -8,4 +8,6 @@ public interface IApuntadorJugador
     Vector3 DireccionApuntado { get; }
     // Falso cuando el mouse no está capturado (el clic es para capturarlo, no para disparar).
     bool PuedeUsarHerramientas { get; }
+    // Punto del piso bajo el mouse (conos). Si el apuntador no lo sabe, un poco al frente.
+    Vector3 PuntoApuntado => OrigenHerramientas + DireccionApuntado * 2f;
 }

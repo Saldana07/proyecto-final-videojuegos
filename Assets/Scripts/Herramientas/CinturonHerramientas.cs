@@ -6,6 +6,7 @@ using UnityEngine.EventSystems;
 // Las herramientas que lleva el protagonista en la partida (máximo 3, GDD 8).
 // Teclas 1–5 eligen la ranura, la rueda del mouse pasa a la siguiente/anterior
 // y el clic izquierdo usa la herramienta actual hacia donde apunta el IApuntadorJugador.
+// El clic derecho pone conos (si están en el cinturón) sin cambiar de ranura.
 // Corre antes que JugadorPrimeraPersona: así el clic que captura el mouse no dispara.
 [DefaultExecutionOrder(-50)]
 [RequireComponent(typeof(EntradaJugador))]
@@ -51,11 +52,14 @@ public class CinturonHerramientas : MonoBehaviour
         else if (rueda < -0.01f) Ciclar(+1);
 
         if (entrada.Usar.WasPressedThisFrame() && !PunteroSobreUI()) Usar();
+        // Clic derecho: conos sobre el hueco bajo el mouse, sin cambiar de herramienta.
+        if (entrada.Secundario.WasPressedThisFrame() && !PunteroSobreUI()) Usar(Buscar(TipoHerramienta.Conos));
     }
 
-    public bool Usar()
+    public bool Usar() => Usar(Actual);
+
+    public bool Usar(Herramienta h)
     {
-        var h = Actual;
         if (h == null || apuntador == null || !apuntador.PuedeUsarHerramientas) return false;
         bool ok = h.IntentarUsar(apuntador.OrigenHerramientas, apuntador.DireccionApuntado, gameObject);
         UsoIntentado?.Invoke(h, ok);
