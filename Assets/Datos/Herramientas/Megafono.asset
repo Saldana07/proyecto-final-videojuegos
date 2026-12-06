@@ -16,6 +16,7 @@ MonoBehaviour:
   nombre: "Meg\xE1fono"
   icono: {fileID: 0}
   color: {r: 1, g: 0.85, b: 0.2, a: 1}
+  diaDesbloqueo: 0
   alcance: 5
   aperturaCono: 45
   radioRayo: 0.35
@@ -24,9 +25,14 @@ MonoBehaviour:
     m_Bits: 0
   recarga: 10
   municionMax: 0
+  duracionEfecto: 0
   segundosPorRelleno: 0
   verguenza: 60
   frenarSegundos: 0
+  sinCastigo: 0
+  rompeTratos: 0
+  marcaEvidencia: 0
+  ralentizar: 0
   sonidoUso: {fileID: 0}
   sonidoVacio: {fileID: 0}
   sonidoRelleno: {fileID: 0}

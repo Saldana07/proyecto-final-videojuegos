@@ -16,6 +16,7 @@ MonoBehaviour:
   nombre: Botella de agua
   icono: {fileID: 0}
   color: {r: 0.3, g: 0.7, b: 1, a: 1}
+  diaDesbloqueo: 0
   alcance: 3
   aperturaCono: 45
   radioRayo: 0.35
@@ -24,9 +25,14 @@ MonoBehaviour:
     m_Bits: 0
   recarga: 0.4
   municionMax: 6
+  duracionEfecto: 0
   segundosPorRelleno: 0.4
   verguenza: 0
   frenarSegundos: 1
+  sinCastigo: 0
+  rompeTratos: 0
+  marcaEvidencia: 0
+  ralentizar: 0
   sonidoUso: {fileID: 0}
   sonidoVacio: {fileID: 0}
   sonidoRelleno: {fileID: 0}

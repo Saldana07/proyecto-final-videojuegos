@@ -16,6 +16,7 @@ MonoBehaviour:
   nombre: Silbato
   icono: {fileID: 0}
   color: {r: 0.35, g: 0.85, b: 1, a: 1}
+  diaDesbloqueo: 1
   alcance: 2
   aperturaCono: 45
   radioRayo: 0.35
@@ -24,11 +25,14 @@ MonoBehaviour:
     m_Bits: 0
   recarga: 8
   municionMax: 0
+  duracionEfecto: 0
   segundosPorRelleno: 0
   verguenza: 20
   frenarSegundos: 2
   sinCastigo: 1
   rompeTratos: 1
+  marcaEvidencia: 0
+  ralentizar: 0
   sonidoUso: {fileID: 8300000, guid: c78b3b25da7656645992aa39550147fe, type: 3}
   sonidoVacio: {fileID: 0}
   sonidoRelleno: {fileID: 0}

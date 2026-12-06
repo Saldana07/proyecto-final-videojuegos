@@ -36,8 +36,7 @@ public class CinturonHerramientas : MonoBehaviour
             Debug.LogError("CinturonHerramientas necesita un IApuntadorJugador (p. ej. ApuntadorPrimeraPersona) en el jugador.", this);
         herramientas.RemoveAll(h => h == null);
         if (herramientas.Count == 0) herramientas.AddRange(GetComponentsInChildren<Herramienta>());
-        if (herramientas.Count > MaximoPorPartida)
-            Debug.LogWarning($"El GDD permite máximo {MaximoPorPartida} herramientas por partida; hay {herramientas.Count}.", this);
+        // Puede traer más de 3: SeleccionHerramientas deja solo las elegidas al empezar (Equipar).
     }
 
     void Start() => Seleccionar(0);

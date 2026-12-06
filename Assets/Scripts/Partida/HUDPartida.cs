@@ -206,7 +206,7 @@ public class HUDPartida : MonoBehaviour
                   .Append(" (no le hace nada: ").Append(NombreHerramienta(fac.resistencia)).Append(")\n");
             }
         sb.Append("• <b>Inocentes</b>: no tienen anillo. Si los atacas, la fila pierde la paciencia y te saca a ti.\n\n");
-        sb.Append("<b>Controles</b>   WASD moverse · Mouse apuntar · Clic usar · 1 agua · 2 megáfono · Esc pausa · F3 FPS");
+        sb.Append("<b>Controles</b>   WASD moverse · Mouse apuntar · Clic usar · 1–3 herramientas elegidas · Clic derecho conos · Esc pausa · F3 FPS");
         UIFabrica.Texto(UIFabrica.Nodo("Reglas", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(1300f, 480f)),
             sb.ToString(), 28, TextAnchor.MiddleLeft, Color.white);
 

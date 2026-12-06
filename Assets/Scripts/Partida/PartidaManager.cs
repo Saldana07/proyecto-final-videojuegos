@@ -136,7 +136,7 @@ public class PartidaManager : MonoBehaviour
         {
             case EstadoPartida.Intro:
                 if (Pulso(kb?.enterKey) || Pulso(kb?.spaceKey) || Pulso(kb?.numpadEnterKey) ||
-                    (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame))
+                    (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !SobreUI()))
                     Empezar();
                 break;
 
@@ -159,6 +159,20 @@ public class PartidaManager : MonoBehaviour
     }
 
     static bool Pulso(UnityEngine.InputSystem.Controls.KeyControl k) => k != null && k.wasPressedThisFrame;
+    // El clic sobre un botón de la intro (selección de herramientas de Carlos) no empieza la partida.
+    // (La pantalla de inicio bloquea raycasts, así que se busca un botón, no cualquier UI.)
+    static readonly List<UnityEngine.EventSystems.RaycastResult> golpesUI = new List<UnityEngine.EventSystems.RaycastResult>();
+    static bool SobreUI()
+    {
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es == null || Mouse.current == null) return false;
+        var datos = new UnityEngine.EventSystems.PointerEventData(es) { position = Mouse.current.position.ReadValue() };
+        golpesUI.Clear();
+        es.RaycastAll(datos, golpesUI);
+        foreach (var g in golpesUI)
+            if (g.gameObject != null && g.gameObject.GetComponentInParent<UnityEngine.UI.Selectable>() != null) return true;
+        return false;
+    }
 
     public void Empezar()
     {
