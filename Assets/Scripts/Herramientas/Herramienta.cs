@@ -40,7 +40,22 @@ public abstract class Herramienta : MonoBehaviour
     float listaEn;
     float congeladaHasta;
 
-    protected virtual void Awake() => Reiniciar();
+    HerramientaData original;
+
+    protected virtual void Awake()
+    {
+        original = datos;
+        if (datos != null) datos = Mejoras.Aplicar(datos);
+        Reiniciar();
+    }
+
+    // Después de comprar en la tienda: vuelve a sumar las mejoras sobre el asset original.
+    public void AplicarMejoras()
+    {
+        if (original == null) return;
+        datos = Mejoras.Aplicar(original);
+        Reiniciar();
+    }
 
     // Munición llena y sin recarga pendiente (inicio de partida o de un día nuevo).
     public void Reiniciar()

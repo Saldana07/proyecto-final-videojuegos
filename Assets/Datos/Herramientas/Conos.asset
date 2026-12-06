@@ -39,3 +39,22 @@ MonoBehaviour:
   volumen: 0.9
   materialEfecto: {fileID: 2100000, guid: d42ac14090776ec47bfd6d3248441445, type: 2}
   efectoPrefab: {fileID: 0}
+  mejoras:
+  - nombre: Conos reforzados
+    descripcion: Bloquean 25 s en vez de 15
+    costo: 40
+    alcance: 0
+    apertura: 0
+    recarga: 0
+    municion: 0
+    frenar: 0
+    duracion: 10
+  - nombre: "Un cono m\xE1s"
+    descripcion: +1 cono por partida
+    costo: 40
+    alcance: 0
+    apertura: 0
+    recarga: 0
+    municion: 1
+    frenar: 0
+    duracion: 0

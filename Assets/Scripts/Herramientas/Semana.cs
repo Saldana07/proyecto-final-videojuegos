@@ -21,5 +21,20 @@ public static class Semana
     public static bool Desbloqueada(HerramientaData d) => d != null && d.diaDesbloqueo <= Dia;
 
     public static void Avanzar() => Dia = Dia + 1;
-    public static void Reiniciar() => Dia = 0;
+
+    // Dignidad guardada entre días (GDD 6): se gana en la partida y se gasta en la tienda.
+    const string ClaveDignidad = "semana_dignidad";
+    public static int Dignidad
+    {
+        get => Mathf.Max(0, PlayerPrefs.GetInt(ClaveDignidad, 0));
+        set { PlayerPrefs.SetInt(ClaveDignidad, Mathf.Max(0, value)); PlayerPrefs.Save(); }
+    }
+
+    // Semana nueva: lunes, sin Dignidad y sin mejoras.
+    public static void Reiniciar()
+    {
+        Dia = 0;
+        Dignidad = 0;
+        Mejoras.Olvidar();
+    }
 }

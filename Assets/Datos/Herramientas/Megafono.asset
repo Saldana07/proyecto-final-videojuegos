@@ -39,3 +39,22 @@ MonoBehaviour:
   volumen: 1
   materialEfecto: {fileID: 2100000, guid: d42ac14090776ec47bfd6d3248441445, type: 2}
   efectoPrefab: {fileID: 0}
+  mejoras:
+  - nombre: "Meg\xE1fono con eco"
+    descripcion: "Cono m\xE1s ancho (+20\xB0)"
+    costo: 50
+    alcance: 0
+    apertura: 20
+    recarga: 0
+    municion: 0
+    frenar: 0
+    duracion: 0
+  - nombre: Pilas nuevas
+    descripcion: "Recarga 3 s m\xE1s r\xE1pido"
+    costo: 40
+    alcance: 0
+    apertura: 0
+    recarga: -3
+    municion: 0
+    frenar: 0
+    duracion: 0

@@ -57,5 +57,24 @@ public class HerramientaData : ScriptableObject
     [Tooltip("Opcional: prefab de partículas que se crea al usarla.")]
     public GameObject efectoPrefab;
 
+    [Header("Mejoras (tienda entre días, GDD 8)")]
+    [Tooltip("Dos por herramienta. Se compran con Dignidad y suman a los números de arriba.")]
+    public MejoraHerramienta[] mejoras = new MejoraHerramienta[0];
+
     public int MascaraObjetivos => capaObjetivos.value != 0 ? capaObjetivos.value : Capas.MascaraEstudiante;
+}
+
+// Lo que suma una mejora comprada. Los campos en 0 no cambian nada.
+[System.Serializable]
+public class MejoraHerramienta
+{
+    public string nombre = "Mejora";
+    [TextArea] public string descripcion = "";
+    public int costo = 40;
+    public float alcance;      // + metros
+    public float apertura;     // + grados del cono
+    public float recarga;      // + segundos (negativo = recarga más rápido)
+    public int municion;       // + cargas
+    public float frenar;       // + segundos de freno / aturdimiento
+    public float duracion;     // + segundos de lo que deja (conos)
 }

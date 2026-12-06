@@ -16,8 +16,9 @@ public class SeleccionHerramientas : MonoBehaviour
     readonly List<Herramienta> todas = new();
     readonly List<Herramienta> elegidas = new();
     readonly List<(Herramienta h, Button b, Text t, Image img)> botones = new();
-    GameObject canvas;
-    Text titulo;
+    GameObject canvas, panelTienda;
+    Text titulo, txtTienda, txtDignidad;
+    readonly List<(HerramientaData d, int i, Button b, Text t, Image img)> botonesMejora = new();
 
     void Awake()
     {
@@ -52,8 +53,11 @@ public class SeleccionHerramientas : MonoBehaviour
     {
         if (canvas != null) canvas.SetActive(estado == EstadoPartida.Intro);
         // GDD 10.3: si la fila te expulsa se repite el día; si sobrevives al timbre, pasa al siguiente.
-        if (estado == EstadoPartida.Terminada && partida != null && !partida.Derrota && !partida.ModoPruebaRendimiento)
-            Semana.Avanzar();
+        if (estado == EstadoPartida.Terminada && partida != null && !partida.ModoPruebaRendimiento)
+        {
+            Semana.Dignidad += partida.Stats.dignidad;   // se guarda aunque se repita el día
+            if (!partida.Derrota) Semana.Avanzar();
+        }
         if (estado == EstadoPartida.Jugando && cinturon != null && !equipado)
         {
             equipado = true;
@@ -123,6 +127,63 @@ public class SeleccionHerramientas : MonoBehaviour
             Anclar((RectTransform)antes.transform, new Vector2(-640f, 112f));
             Anclar((RectTransform)despues.transform, new Vector2(640f, 112f));
         }
+
+        var abrir = UIFabrica.Boton(canvas.transform, "Tienda", Vector2.zero, new Vector2(300f, 56f), new Color(0.55f, 0.42f, 0.1f), () => panelTienda.SetActive(!panelTienda.activeSelf));
+        var rtAbrir = (RectTransform)abrir.transform;
+        rtAbrir.anchorMin = rtAbrir.anchorMax = rtAbrir.pivot = new Vector2(1f, 0f);
+        rtAbrir.anchoredPosition = new Vector2(-30f, 30f);
+        txtTienda = abrir.GetComponentInChildren<Text>();
+        txtTienda.fontSize = 24;
+        ConstruirTienda();
+        Refrescar();
+    }
+
+    // Tienda entre días (GDD 8): 2 mejoras por herramienta, se pagan con la Dignidad guardada.
+    void ConstruirTienda()
+    {
+        var rt = UIFabrica.Nodo("Tienda", canvas.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(1240f, 640f));
+        var fondo = UIFabrica.Imagen(rt, new Color(0.06f, 0.07f, 0.1f, 0.97f));
+        fondo.raycastTarget = true;
+        // Un botón sin acción: así el clic en el fondo de la tienda no empieza la partida.
+        rt.gameObject.AddComponent<Button>().transition = Selectable.Transition.None;
+        panelTienda = rt.gameObject;
+
+        UIFabrica.Texto(UIFabrica.Nodo("Título", rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1100f, 50f)),
+            "Tienda de mejoras", 40, TextAnchor.MiddleCenter, new Color(1f, 0.85f, 0.2f), FontStyle.Bold);
+        txtDignidad = UIFabrica.Texto(UIFabrica.Nodo("Dignidad", rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1100f, 36f)),
+            "", 26, TextAnchor.MiddleCenter, Color.white);
+
+        float y = -120f;
+        foreach (var h in todas)
+        {
+            if (h == null || h.datos == null || h.datos.mejoras == null || h.datos.mejoras.Length == 0) continue;
+            UIFabrica.Texto(UIFabrica.Nodo(h.datos.nombre, rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y), new Vector2(260f, 80f)),
+                h.datos.nombre, 26, TextAnchor.MiddleLeft, h.datos.color, FontStyle.Bold);
+            for (int i = 0; i < h.datos.mejoras.Length && i < 2; i++)
+            {
+                var d = h.datos;
+                int indice = i;
+                var b = UIFabrica.Boton(rt, "", Vector2.zero, new Vector2(450f, 80f), Color.gray, () => { if (Mejoras.Comprar(d, indice)) AlComprar(); });
+                var brt = (RectTransform)b.transform;
+                brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0f, 1f);
+                brt.anchoredPosition = new Vector2(300f + i * 465f, y);
+                var t = b.GetComponentInChildren<Text>();
+                t.fontSize = 20;
+                botonesMejora.Add((d, indice, b, t, (Image)b.targetGraphic));
+            }
+            y -= 92f;
+        }
+
+        var cerrar = UIFabrica.Boton(rt, "Cerrar", Vector2.zero, new Vector2(200f, 50f), new Color(0.3f, 0.32f, 0.4f), () => panelTienda.SetActive(false));
+        var crt = (RectTransform)cerrar.transform;
+        crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0.5f, 0f);
+        crt.anchoredPosition = new Vector2(0f, 16f);
+        panelTienda.SetActive(false);
+    }
+
+    void AlComprar()
+    {
+        foreach (var h in todas) if (h != null) h.AplicarMejoras();
         Refrescar();
     }
 
@@ -135,6 +196,21 @@ public class SeleccionHerramientas : MonoBehaviour
 
     void Refrescar()
     {
+        if (txtTienda != null) txtTienda.text = $"Tienda · Dignidad {Semana.Dignidad}";
+        if (txtDignidad != null) txtDignidad.text = $"Tienes {Semana.Dignidad} de Dignidad (+10 por expulsado, +5 por desistido, bono por rango)";
+        foreach (var (d, i, b, t, img) in botonesMejora)
+        {
+            var m = d.mejoras[i];
+            bool comprada = Mejoras.Comprada(d, i);
+            bool libre = Semana.Desbloqueada(d);
+            bool alcanza = Mejoras.PuedeComprar(d, i);
+            b.interactable = alcanza;
+            img.color = comprada ? new Color(0.15f, 0.45f, 0.2f) : alcanza ? new Color(0.35f, 0.3f, 0.12f) : new Color(0.18f, 0.18f, 0.22f);
+            t.text = comprada ? $"<b>{m.nombre}</b> (comprada)\n<size=16>{m.descripcion}</size>"
+                   : !libre ? $"<b>{m.nombre}</b>\n<size=16>se desbloquea el {Semana.Nombre(d.diaDesbloqueo).ToLower()}</size>"
+                   : $"<b>{m.nombre}</b> · {m.costo}\n<size=16>{m.descripcion}</size>";
+            t.color = alcanza || comprada ? Color.white : new Color(1f, 1f, 1f, 0.55f);
+        }
         if (titulo != null)
             titulo.text = $"{Semana.NombreHoy} · elige hasta {CinturonHerramientas.MaximoPorPartida} herramientas ({elegidas.Count}/{CinturonHerramientas.MaximoPorPartida})";
         foreach (var (h, b, t, img) in botones)

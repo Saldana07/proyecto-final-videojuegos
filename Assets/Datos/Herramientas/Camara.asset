@@ -39,3 +39,22 @@ MonoBehaviour:
   volumen: 0.9
   materialEfecto: {fileID: 2100000, guid: d42ac14090776ec47bfd6d3248441445, type: 2}
   efectoPrefab: {fileID: 0}
+  mejoras:
+  - nombre: "C\xE1mara con flash"
+    descripcion: Aturde 1 s al fotografiado
+    costo: 50
+    alcance: 0
+    apertura: 0
+    recarga: 0
+    municion: 0
+    frenar: 1
+    duracion: 0
+  - nombre: Zoom
+    descripcion: +6 m de alcance
+    costo: 30
+    alcance: 6
+    apertura: 0
+    recarga: 0
+    municion: 0
+    frenar: 0
+    duracion: 0

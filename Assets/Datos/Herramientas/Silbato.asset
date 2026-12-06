@@ -39,3 +39,22 @@ MonoBehaviour:
   volumen: 0.8
   materialEfecto: {fileID: 2100000, guid: d42ac14090776ec47bfd6d3248441445, type: 2}
   efectoPrefab: {fileID: 0}
+  mejoras:
+  - nombre: "Silbato de \xE1rbitro"
+    descripcion: "+1 m de \xE1rea"
+    costo: 30
+    alcance: 1
+    apertura: 0
+    recarga: 0
+    municion: 0
+    frenar: 0
+    duracion: 0
+  - nombre: Buenos pulmones
+    descripcion: "Recarga 3 s m\xE1s r\xE1pido"
+    costo: 30
+    alcance: 0
+    apertura: 0
+    recarga: -3
+    municion: 0
+    frenar: 0
+    duracion: 0
