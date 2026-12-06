@@ -57,6 +57,8 @@ public class Conos : Herramienta
         Pieza(raiz.transform, PrimitiveType.Cube, new Vector3(0f, 0.5f, 0f), new Vector3(0.03f, 0.08f, 1.1f), colorCinta);
 
         raiz.AddComponent<ConosColocados>().Iniciar(fila, puesto);
+        EfectosHerramienta.Aparecer(raiz.transform);
+        EfectosHerramienta.Chispas(centro + Vector3.up * 0.3f, datos.color, 6, 2.5f, 0.35f, datos.materialEfecto, 0.1f);
     }
 
     void Pieza(Transform padre, PrimitiveType tipo, Vector3 pos, Vector3 escala, Color color)

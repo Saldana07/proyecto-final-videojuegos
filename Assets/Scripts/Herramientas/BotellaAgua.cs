@@ -43,6 +43,7 @@ public class BotellaAgua : Herramienta
         // En primera persona el origen es el ojo: el chorro visible sale un poco más abajo, "de la mano".
         Vector3 mano = origen + direccion * 0.4f + Vector3.down * 0.3f;
         EfectosHerramienta.Linea(new[] { mano, fin }, datos.color, datos.radioRayo * 0.6f, 0.15f, datos.materialEfecto);
+        EfectosHerramienta.Chispas(fin, datos.color, col != null ? 10 : 5, 2.5f, 0.4f, datos.materialEfecto, 0.1f);
     }
 
     void OnDrawGizmosSelected()

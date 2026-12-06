@@ -18,6 +18,8 @@ public class CamaraCelular : Herramienta
         // Línea fina del "enfoque" y un destello donde cae la foto.
         EfectosHerramienta.Linea(new[] { origen, fin }, datos.color, 0.04f, 0.12f, datos.materialEfecto);
         EfectosHerramienta.Circulo(fin + Vector3.up * 0.05f, col != null ? 0.7f : 0.3f, Color.white, 0.12f, datos.materialEfecto);
+        EfectosHerramienta.DestelloPantalla(col != null ? 0.55f : 0.3f, 0.2f);
+        EfectosHerramienta.Chispas(fin, Color.white, 8, 3f, 0.3f, datos.materialEfecto, 0.08f);
     }
 
     void OnDrawGizmosSelected()

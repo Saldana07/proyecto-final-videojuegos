@@ -19,6 +19,8 @@ public class Silbato : Herramienta
             Impactar(buffer[i], centro, usuario, alcanzados);
 
         EfectosHerramienta.Circulo(centro + Vector3.up * 0.05f, datos.alcance, datos.color, 0.3f, datos.materialEfecto);
+        EfectosHerramienta.Onda(centro + Vector3.up * 0.1f, Vector3.forward, datos.alcance, 360f, datos.color, 0.3f, 0f, datos.materialEfecto);
+        EfectosHerramienta.Onda(centro + Vector3.up * 0.1f, Vector3.forward, datos.alcance, 360f, Color.white, 0.3f, 0.1f, datos.materialEfecto);
     }
 
     void OnDrawGizmosSelected()

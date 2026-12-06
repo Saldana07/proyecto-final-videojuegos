@@ -38,6 +38,7 @@ public abstract class Herramienta : MonoBehaviour
     public static event Action<Herramienta, IReceptorHerramienta> Impacto;
 
     float listaEn;
+    int alcanzadosEsteUso;
     float congeladaHasta;
 
     HerramientaData original;
@@ -87,7 +88,9 @@ public abstract class Herramienta : MonoBehaviour
         }
 
         // Usar contra un inocente también gasta la recarga (GDD 4.3); eso lo decide quien recibe.
+        alcanzadosEsteUso = 0;
         Ejecutar(origen, direccion, usuario);
+        if (alcanzadosEsteUso > 0) CamaraIsometrica.Sacudir(0.06f + 0.03f * Mathf.Min(alcanzadosEsteUso, 4), 0.18f);
 
         if (UsaMunicion)
         {
@@ -142,6 +145,8 @@ public abstract class Herramienta : MonoBehaviour
             ralentizar = datos.ralentizar,
         });
         Impacto?.Invoke(this, receptor);
+        alcanzadosEsteUso++;
+        EfectosHerramienta.Chispas(col.bounds.center + Vector3.up * 0.4f, datos.color, 7, 3.5f, 0.45f, datos.materialEfecto);
         return true;
     }
 

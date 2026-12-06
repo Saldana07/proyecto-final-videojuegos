@@ -32,6 +32,9 @@ public class Megafono : Herramienta
 
         Vector3 piso = new Vector3(origen.x, usuario != null ? usuario.transform.position.y + 0.05f : origen.y, origen.z);
         EfectosHerramienta.Cono(piso, direccion, datos.alcance, datos.aperturaCono, datos.color, 0.25f, datos.materialEfecto);
+        for (int i = 0; i < 3; i++)
+            EfectosHerramienta.Onda(piso + Vector3.up * 0.9f, direccion, datos.alcance, datos.aperturaCono, datos.color, 0.35f, i * 0.09f, datos.materialEfecto);
+        CamaraIsometrica.Sacudir(0.05f, 0.15f);
     }
 
     void OnDrawGizmosSelected()
