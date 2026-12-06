@@ -356,7 +356,6 @@ GameObject:
   - component: {fileID: 227321589}
   - component: {fileID: 227321594}
   - component: {fileID: 227321592}
-  - component: {fileID: 227321591}
   - component: {fileID: 227321595}
   m_Layer: 7
   m_Name: Jugador
@@ -408,18 +407,6 @@ Transform:
   - {fileID: 2066610907}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &227321591
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 227321587}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0892426fc60d1c24eb1dd59805a3dc62, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HUDHerramientasPrueba
 --- !u!114 &227321592
 MonoBehaviour:
   m_ObjectHideFlags: 0

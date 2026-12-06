@@ -7,7 +7,7 @@ using UnityEngine.EventSystems;
 // Teclas 1–5 eligen la ranura, la rueda del mouse pasa a la siguiente/anterior
 // y el clic izquierdo usa la herramienta actual hacia donde apunta el IApuntadorJugador.
 // El clic derecho pone conos (si están en el cinturón) sin cambiar de ranura.
-// Corre antes que JugadorPrimeraPersona: así el clic que captura el mouse no dispara.
+// Corre antes que el movimiento del jugador: así el clic que empieza la partida no dispara.
 [DefaultExecutionOrder(-50)]
 [RequireComponent(typeof(EntradaJugador))]
 public class CinturonHerramientas : MonoBehaviour
@@ -33,7 +33,7 @@ public class CinturonHerramientas : MonoBehaviour
         entrada = GetComponent<EntradaJugador>();
         apuntador = GetComponent<IApuntadorJugador>();
         if (apuntador == null)
-            Debug.LogError("CinturonHerramientas necesita un IApuntadorJugador (p. ej. ApuntadorPrimeraPersona) en el jugador.", this);
+            Debug.LogError("CinturonHerramientas necesita un IApuntadorJugador (p. ej. JugadorIsometrico) en el jugador.", this);
         herramientas.RemoveAll(h => h == null);
         if (herramientas.Count == 0) herramientas.AddRange(GetComponentsInChildren<Herramienta>());
         // Puede traer más de 3: SeleccionHerramientas deja solo las elegidas al empezar (Equipar).
