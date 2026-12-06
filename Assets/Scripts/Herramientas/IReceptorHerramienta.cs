@@ -14,6 +14,10 @@ public struct ImpactoHerramienta
     public bool sinCastigo;
     // Silbato: rompe el trato entre un colado y su cómplice (GDD 7.1). Lo usa el Estudiante.
     public bool rompeTratos;
+    // Cámara: deja al colado marcado con Evidencia (Estudiante.TieneEvidencia) y le quita
+    // esta fracción de velocidad (0,5 = va 50 % más lento) mientras siga en el juego.
+    public bool marcaEvidencia;
+    public float ralentizar;
 }
 
 // Todo lo que puede ser alcanzado por una herramienta implementa esta interfaz.

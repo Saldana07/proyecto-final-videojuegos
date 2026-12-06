@@ -115,6 +115,8 @@ public abstract class Herramienta : MonoBehaviour
             usuario = usuario,
             sinCastigo = datos.sinCastigo,
             rompeTratos = datos.rompeTratos,
+            marcaEvidencia = datos.marcaEvidencia,
+            ralentizar = datos.ralentizar,
         });
         Impacto?.Invoke(this, receptor);
         return true;

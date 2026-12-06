@@ -38,6 +38,10 @@ public class HerramientaData : ScriptableObject
     public bool sinCastigo = false;
     [Tooltip("Rompe tratos de cómplice (silbato).")]
     public bool rompeTratos = false;
+    [Tooltip("Marca al colado con Evidencia: anula el argumento de Derecho (cámara).")]
+    public bool marcaEvidencia = false;
+    [Tooltip("Fracción de velocidad que pierde el marcado con Evidencia. Cámara: 0,5.")]
+    [Range(0f, 0.9f)] public float ralentizar = 0f;
 
     [Header("Feedback")]
     public AudioClip sonidoUso;
