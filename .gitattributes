@@ -1,0 +1,14 @@
+# Archivos que Unity guarda como texto (escenas, prefabs, mallas, materiales, ajustes).
+# Se marcan como "generados" para que GitHub los colapse en los Pull Requests
+# y no cuenten en las estadísticas de lenguajes del repositorio.
+# Solo afecta cómo los muestra GitHub: no cambia su contenido ni cómo se unen (merge).
+*.unity           linguist-generated=true
+*.prefab          linguist-generated=true
+*.asset           linguist-generated=true
+*.mat             linguist-generated=true
+*.meta            linguist-generated=true
+*.anim            linguist-generated=true
+*.controller      linguist-generated=true
+*.physicMaterial  linguist-generated=true
+*.lighting        linguist-generated=true
+*.inputactions    linguist-generated=true
