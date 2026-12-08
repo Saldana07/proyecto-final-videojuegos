@@ -1591,6 +1591,10 @@ MonoBehaviour:
   facultades:
   - {fileID: 11400000, guid: 258e952600f1f4741a592ad57c0ba505, type: 2}
   - {fileID: 11400000, guid: e8b3363107b552746b894aae6cf26709, type: 2}
+  - {fileID: 11400000, guid: 47fa0796438d459598fb961f4fe60b9f, type: 2}
+  - {fileID: 11400000, guid: c43ae9df096b47c39e6ea2ab273abf74, type: 2}
+  - {fileID: 11400000, guid: dd2b20ea737d45c2a3cbcdc69f67dd83, type: 2}
+  - {fileID: 11400000, guid: 2e6eab7778404d4aaf83cd1384af8c34, type: 2}
   puntosAparicion:
   - {fileID: 1159472090}
   - {fileID: 178897184}

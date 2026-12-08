@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7c598f7c22478140bc25fae41c1d4a1, type: 3}
+  m_Name: Derecho
+  m_EditorClassIdentifier: Assembly-CSharp::FacultadData
+  nombre: "Derecho"
+  tell: "Libro grueso bajo el brazo, paso firme hacia el frente"
+  tactica: "Si lo atacas sin evidencia, \"argumenta\" y congela tu herramienta 3 s"
+  colorAcento: {r: 0.55, g: 0.12, b: 0.1, a: 1}
+  tellPrefab: {fileID: 5788846980783887390, guid: 457b49d69a3b45acbf9005633adb56b5, type: 3}
+  counter: 3
+  resistencia: 1
+  tiempoIntento: 2.5
+  velocidad: 1.7
+  diaAparicion: 3

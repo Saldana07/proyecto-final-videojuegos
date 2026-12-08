@@ -56,6 +56,10 @@ public class SpawnerEstudiantes : MonoBehaviour
     public float duracionPartida = 240f;
     [Tooltip("Segundos hasta el primer colado (para no esperar 12 s al probar).")]
     public float primeraLlegada = 3f;
+    [Tooltip("-1 = usar el día de la semana (Semana.Dia). 1–5 = forzar un día para probar (1 = lunes).")]
+    public int diaPrueba = -1;
+    [Tooltip("Probabilidad de que un colado sea de la facultad nueva del día (GDD 11: una novedad por día).")]
+    [Range(0f, 1f)] public float probabilidadNovedad = 0.4f;
     public List<FaseSpawn> fases = FasesGDD();
 
     public FaseSpawn FaseActual { get; private set; }
@@ -140,9 +144,34 @@ public class SpawnerEstudiantes : MonoBehaviour
         }
         else
         {
-            int n = Mathf.Clamp(fase.facultadesActivas, 1, facultades.Length);
-            e.Llegar(punto, facultades[Random.Range(0, n)], TipoInocente.Ninguno, salida);
+            e.Llegar(punto, ElegirFacultad(fase), TipoInocente.Ninguno, salida);
         }
+    }
+
+    // Día de la campaña que se está jugando (1 = lunes ... 5 = viernes).
+    public int DiaActual => diaPrueba > 0 ? Mathf.Clamp(diaPrueba, 1, Semana.Dias) : Semana.Dia + 1;
+
+    static readonly List<FacultadData> disponibles = new List<FacultadData>();
+    static readonly List<FacultadData> novedades = new List<FacultadData>();
+
+    // Cada día llegan las facultades que ya aparecieron (diaAparicion <= hoy), y la nueva del día
+    // sale más seguido. En las fases de una sola facultad (Calma) solo llega la nueva: es el
+    // tutorial implícito del día (GDD 5 y 11).
+    FacultadData ElegirFacultad(FaseSpawn fase)
+    {
+        int hoy = DiaActual;
+        disponibles.Clear();
+        novedades.Clear();
+        foreach (var f in facultades)
+        {
+            if (f == null || f.diaAparicion > hoy) continue;
+            disponibles.Add(f);
+            if (f.diaAparicion == hoy) novedades.Add(f);
+        }
+        if (disponibles.Count == 0) return facultades[0];
+        if (novedades.Count > 0 && fase.facultadesActivas <= 1) return novedades[0];
+        if (novedades.Count > 0 && Random.value < probabilidadNovedad) return novedades[Random.Range(0, novedades.Count)];
+        return disponibles[Random.Range(0, disponibles.Count)];
     }
 
     void OnDrawGizmos()

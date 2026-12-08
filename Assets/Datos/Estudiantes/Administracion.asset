@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7c598f7c22478140bc25fae41c1d4a1, type: 3}
+  m_Name: Administracion
+  m_EditorClassIdentifier: Assembly-CSharp::FacultadData
+  nombre: "Administraci\xF3n"
+  tell: "Saca un dulce y gesticula hacia alguien de la fila"
+  tactica: "Soborna a alguien para que le \"guarde\" el puesto (siempre usa c\xF3mplice)"
+  colorAcento: {r: 1, g: 0.2, b: 0.7, a: 1}
+  tellPrefab: {fileID: 7332887667119370010, guid: 7d4f6318d20640e198a5e8f8bd73b85d, type: 3}
+  counter: 2
+  resistencia: 0
+  tiempoIntento: 3
+  velocidad: 1.6
+  diaAparicion: 2
