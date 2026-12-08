@@ -22,3 +22,7 @@ MonoBehaviour:
   tiempoIntento: 1.5
   velocidad: 2.6
   diaAparicion: 4
+  argumentaSinEvidencia: 0
+  segundosCongelar: 3
+  multiplicadorAproximacion: 0.3
+  frase: "\xA1Voy de turno!"

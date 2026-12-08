@@ -138,12 +138,20 @@ public class Fila : MonoBehaviour
     // El dueño que vuelve del baño sí puede entrar (Regresar no lo mira).
     public bool Bloqueado(int i) => i >= 0 && i < puestos.Count && Time.time < puestos[i].bloqueadoHasta;
 
+    // Se pueden poner conos en un hueco aunque un colado ya lo haya apartado: ese colado
+    // se topa con los conos (Salud no alcanza a frenar y sale expulsado; el resto desiste).
     public bool BloquearPuesto(int i, float segundos)
     {
-        if (!EsHueco(i)) return false;
-        puestos[i].bloqueadoHasta = Time.time + segundos;
+        if (!HuecoParaConos(i)) return false;
+        var p = puestos[i];
+        p.bloqueadoHasta = Time.time + segundos;
+        if (p.reserva != null && !p.reserva.EsInocente) p.reserva.TopaConConos();
         return true;
     }
+
+    bool HuecoParaConos(int i) =>
+        i >= 0 && i < puestos.Count && puestos[i].ocupante == null && !Bloqueado(i) &&
+        (puestos[i].reserva == null || !puestos[i].reserva.EsInocente) && i < UltimoOcupado();
 
     // El hueco libre (sin bloquear) más cercano a un punto, o -1 si no hay ninguno a menos de radioMax.
     public int HuecoMasCercano(Vector3 punto, float radioMax)
@@ -152,7 +160,7 @@ public class Fila : MonoBehaviour
         float mejorDist = radioMax * radioMax;
         for (int i = 0; i < puestos.Count; i++)
         {
-            if (!EsHueco(i) || Bloqueado(i)) continue;
+            if (!HuecoParaConos(i)) continue;
             Vector3 d = puestos[i].pos - punto;
             d.y = 0f;
             if (d.sqrMagnitude <= mejorDist) { mejorDist = d.sqrMagnitude; mejor = i; }
@@ -193,6 +201,7 @@ public class Fila : MonoBehaviour
         if (p.reserva == e) p.reserva = null;
         if (p.ausente == e) p.ausente = null;
         p.vacioDesde = -1f;
+        p.bloqueadoHasta = 0f; // alguien ocupó el puesto: se quitan los conos
     }
 
     public void Liberar(Estudiante e)

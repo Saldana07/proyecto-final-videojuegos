@@ -22,3 +22,7 @@ MonoBehaviour:
   tiempoIntento: 3
   velocidad: 1.6
   diaAparicion: 2
+  argumentaSinEvidencia: 0
+  segundosCongelar: 3
+  multiplicadorAproximacion: 1
+  frase: "\xA1Era un negocio!"

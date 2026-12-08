@@ -22,3 +22,7 @@ MonoBehaviour:
   tiempoIntento: 2
   velocidad: 2.4
   diaAparicion: 5
+  argumentaSinEvidencia: 0
+  segundosCongelar: 3
+  multiplicadorAproximacion: 1
+  frase: "\xA1Eso fue falta!"

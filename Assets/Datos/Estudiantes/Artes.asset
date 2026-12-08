@@ -22,3 +22,7 @@ MonoBehaviour:
   tiempoIntento: 2.5
   velocidad: 1.5
   diaAparicion: 1
+  argumentaSinEvidencia: 0
+  segundosCongelar: 3
+  multiplicadorAproximacion: 1
+  frase: "\xA1Mi maqueta!"

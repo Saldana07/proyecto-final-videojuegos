@@ -17,6 +17,7 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     public static event System.Action<Estudiante> OnFalsoPositivo;        // herramienta usada sobre un inocente (−15 Paciencia)
     public static event System.Action<Estudiante> OnActuoSobreAsegurado;  // herramienta sobre un colado ya Asegurado (−5 Paciencia)
     public static event System.Action<Estudiante, EstadoEstudiante> OnCambioEstado; // telemetría / depuración
+    public static event System.Action<Estudiante> OnArgumento;            // Derecho argumentó y congeló una herramienta (para el audio/HUD)
 
     [Header("Datos")]
     public FacultadData facultad;
@@ -61,6 +62,9 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     // Optimización (Héctor): solo se toca el material y la etiqueta cuando algo cambia.
     Color colorPintado = new Color(-1f, -1f, -1f, -1f);
     int claveEtiqueta = int.MinValue;
+    // Burbuja con la frase de la facultad (GDD 12.4): se ve aunque la etiqueta de depuración esté apagada.
+    string burbuja;
+    float burbujaHasta;
 
     ConfigEstudiantes Cfg
     {
@@ -175,7 +179,17 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         }
 
         // Colado en Merodeo, Aproximación o Intento: aquí sí se puede actuar.
-        if (facultad != null && impacto.tipo == facultad.resistencia) return;                  // no le hace nada
+        // Derecho (GDD 7.2): sin Evidencia "argumenta" y te congela la herramienta. La cámara
+        // (su counter) trae la Evidencia consigo, así que esa sí lo saca.
+        if (facultad != null && facultad.argumentaSinEvidencia && !TieneEvidencia && !impacto.marcaEvidencia)
+        {
+            Argumentar(impacto);
+            return;
+        }
+        // La resistencia de Derecho (megáfono) solo vale mientras no tenga Evidencia.
+        bool resiste = facultad != null && impacto.tipo == facultad.resistencia &&
+                       !(facultad.argumentaSinEvidencia && TieneEvidencia);
+        if (resiste) return;                                                                    // no le hace nada
         if (facultad != null && impacto.tipo == facultad.counter) { Expulsar(impacto.origen); return; }
 
         Verguenza = Mathf.Min(100f, Verguenza + impacto.verguenza);
@@ -280,7 +294,9 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         }
         if (agente.enabled && agente.hasPath) agente.ResetPath();
         Mirar(Fila.Instancia.Posicion(Puesto));
-        if (reloj >= Cfg.tiempoAproximacion * MultiplicadorVentana) EntrarIntento();
+        // Salud (GDD 7.2): casi no se detiene antes del hueco.
+        float mult = facultad != null ? facultad.multiplicadorAproximacion : 1f;
+        if (reloj >= Cfg.tiempoAproximacion * MultiplicadorVentana * mult) EntrarIntento();
     }
 
     void EntrarIntento()
@@ -318,8 +334,37 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         if (!EsInocente) OnAsegurado?.Invoke(this);
     }
 
+    void Argumentar(ImpactoHerramienta impacto)
+    {
+        var cinturon = impacto.usuario != null ? impacto.usuario.GetComponent<CinturonHerramientas>() : null;
+        var herramienta = cinturon != null ? cinturon.Buscar(impacto.tipo) : null;
+        if (herramienta != null) herramienta.Congelar(facultad.segundosCongelar);
+        Decir(string.IsNullOrEmpty(facultad.frase) ? "¡Objeción!" : facultad.frase);
+        OnArgumento?.Invoke(this);
+    }
+
+    // Los conos de Carlos cerraron el hueco que este colado había apartado (GDD 7.2 y 8).
+    public void TopaConConos()
+    {
+        if (EsInocente) return;
+        if (Estado != EstadoEstudiante.Aproximacion && Estado != EstadoEstudiante.Intento) return;
+        Vector3 conos = Fila.Instancia != null && Puesto >= 0 ? Fila.Instancia.Posicion(Puesto) : transform.position + transform.forward;
+        if (facultad != null && facultad.counter == TipoHerramienta.Conos) Expulsar(conos); // Salud: no alcanza a frenar
+        else Desistir();
+    }
+
+    // Muestra una frase corta encima del estudiante.
+    public void Decir(string texto, float segundos = 1.6f)
+    {
+        if (string.IsNullOrEmpty(texto)) return;
+        burbuja = texto;
+        burbujaHasta = Time.time + segundos;
+        claveEtiqueta = int.MinValue; // obliga a redibujar la etiqueta
+    }
+
     void Expulsar(Vector3 origen)
     {
+        if (facultad != null) Decir(facultad.frase);
         CambiarEstado(EstadoEstudiante.Expulsado);
         OnExpulsado?.Invoke(this); // antes de Salir: Héctor aún puede leer Puesto y EnZonaCaliente
         Salir(origen, Cfg.velocidadHuida);
@@ -507,16 +552,24 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     void ActualizarEtiqueta()
     {
         if (etiqueta == null) return;
-        bool ver = Cfg.mostrarEtiqueta;
+        bool hablando = Time.time < burbujaHasta;
+        bool ver = Cfg.mostrarEtiqueta || hablando;
         if (etiqueta.gameObject.activeSelf != ver) etiqueta.gameObject.SetActive(ver);
         if (!ver) return;
-        int clave = ((int)Estado * 1000 + Mathf.RoundToInt(Verguenza)) * 8 + (int)tipoInocente;
-        if (clave != claveEtiqueta)
+        if (hablando)
         {
-            claveEtiqueta = clave;
-            etiqueta.text = EsInocente
-            ? $"Inocente\n{tipoInocente}"
-            : $"{(facultad != null ? facultad.nombre : "Colado")}\n{Estado}  V {Verguenza:0}";
+            if (claveEtiqueta != int.MaxValue) { claveEtiqueta = int.MaxValue; etiqueta.text = burbuja; }
+        }
+        else
+        {
+            int clave = ((int)Estado * 1000 + Mathf.RoundToInt(Verguenza)) * 8 + (int)tipoInocente;
+            if (clave != claveEtiqueta)
+            {
+                claveEtiqueta = clave;
+                etiqueta.text = EsInocente
+                    ? $"Inocente\n{tipoInocente}"
+                    : $"{(facultad != null ? facultad.nombre : "Colado")}\n{Estado}  V {Verguenza:0}";
+            }
         }
         var cam = Camera.main;
         if (cam != null) etiqueta.transform.rotation = cam.transform.rotation;
