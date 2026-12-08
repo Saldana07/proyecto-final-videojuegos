@@ -22,3 +22,10 @@ MonoBehaviour:
   tiempoIntento: 2
   velocidad: 1.8
   diaAparicion: 1
+  argumentaSinEvidencia: 0
+  segundosCongelar: 3
+  multiplicadorAproximacion: 1
+  frase: "\xA1Estaba en una llamada!"
+  tamanoGrupo: 1
+  usaComplice: 0
+  vuelveAIntentar: 0

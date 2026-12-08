@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7c598f7c22478140bc25fae41c1d4a1, type: 3}
+  m_Name: Deportes
+  m_EditorClassIdentifier: Assembly-CSharp::FacultadData
+  nombre: "Deportes"
+  tell: "Llega trotando en grupo de 3 con uniforme"
+  tactica: "Entran los tres a la vez en huecos contiguos"
+  colorAcento: {r: 0.1, g: 0.85, b: 0.3, a: 1}
+  tellPrefab: {fileID: 7048742160616756389, guid: 7a334b4bc5de402eba41d7f1e06057fc, type: 3}
+  counter: 1
+  resistencia: 0
+  tiempoIntento: 2
+  velocidad: 2.4
+  diaAparicion: 5
+  argumentaSinEvidencia: 0
+  segundosCongelar: 3
+  multiplicadorAproximacion: 1
+  frase: "\xA1Eso fue falta!"
+  tamanoGrupo: 3
+  usaComplice: 0
+  vuelveAIntentar: 0
