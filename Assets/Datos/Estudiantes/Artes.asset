@@ -26,3 +26,6 @@ MonoBehaviour:
   segundosCongelar: 3
   multiplicadorAproximacion: 1
   frase: "\xA1Mi maqueta!"
+  tamanoGrupo: 1
+  usaComplice: 0
+  vuelveAIntentar: 0

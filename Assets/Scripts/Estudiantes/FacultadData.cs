@@ -35,4 +35,10 @@ public class FacultadData : ScriptableObject
     [Range(0.05f, 1f)] public float multiplicadorAproximacion = 1f;
     [Tooltip("Frase que grita en una burbuja al ser expulsado o al argumentar (GDD 12.4).")]
     public string frase;
+    [Tooltip("Deportes: cuántos llegan juntos y se meten apretados uno detrás del otro.")]
+    [Min(1)] public int tamanoGrupo = 1;
+    [Tooltip("Administración: se cuela con un cómplice que ya está en la fila (GDD 7.1).")]
+    public bool usaComplice;
+    [Tooltip("Administración: si le aplican su resistencia (agua) se aleja y vuelve a intentar.")]
+    public bool vuelveAIntentar;
 }

@@ -60,6 +60,9 @@ public class SpawnerEstudiantes : MonoBehaviour
     public int diaPrueba = -1;
     [Tooltip("Probabilidad de que un colado sea de la facultad nueva del día (GDD 11: una novedad por día).")]
     [Range(0f, 1f)] public float probabilidadNovedad = 0.4f;
+    [Tooltip("GDD 4.3: el primíparo confundido imita sin querer los tells. Parte de los inocentes desde este día.")]
+    public int diaPrimiparos = 2;
+    [Range(0f, 1f)] public float probabilidadPrimiparo = 0.3f;
     public List<FaseSpawn> fases = FasesGDD();
 
     public FaseSpawn FaseActual { get; private set; }
@@ -132,20 +135,39 @@ public class SpawnerEstudiantes : MonoBehaviour
 
     void Aparecer(FaseSpawn fase, Vector3 punto, Vector3 salida)
     {
+        bool inocente = facultades == null || facultades.Length == 0 || Random.value < proporcionInocentes;
+        if (inocente)
+        {
+            Crear(fase, punto).Llegar(punto, null, ElegirInocente(), salida);
+            return;
+        }
+        var fac = ElegirFacultad(fase);
+        int n = Mathf.Max(1, fac != null ? fac.tamanoGrupo : 1);
+        var grupo = n > 1 ? new GrupoColado() : null;   // Deportes: llegan juntos
+        for (int k = 0; k < n; k++)
+        {
+            Vector2 r = k == 0 ? Vector2.zero : Random.insideUnitCircle * 1.2f;
+            Vector3 donde = punto + new Vector3(r.x, 0f, r.y);
+            var e = Crear(fase, donde);
+            e.UnirAGrupo(grupo);
+            e.Llegar(donde, fac, TipoInocente.Ninguno, salida);
+        }
+    }
+
+    Estudiante Crear(FaseSpawn fase, Vector3 punto)
+    {
         var e = Instantiate(prefab, punto, Quaternion.identity, transform);
         Aparecidos++;
         e.name = $"Estudiante {Aparecidos}";
         e.config = config;
         e.MultiplicadorVentana = fase.multiplicadorVentana;
-        bool inocente = facultades == null || facultades.Length == 0 || Random.value < proporcionInocentes;
-        if (inocente)
-        {
-            e.Llegar(punto, null, Random.value < 0.5f ? TipoInocente.Legal : TipoInocente.PasaDeLargo, salida);
-        }
-        else
-        {
-            e.Llegar(punto, ElegirFacultad(fase), TipoInocente.Ninguno, salida);
-        }
+        return e;
+    }
+
+    TipoInocente ElegirInocente()
+    {
+        if (DiaActual >= diaPrimiparos && Random.value < probabilidadPrimiparo) return TipoInocente.Primiparo;
+        return Random.value < 0.5f ? TipoInocente.Legal : TipoInocente.PasaDeLargo;
     }
 
     // Día de la campaña que se está jugando (1 = lunes ... 5 = viernes).

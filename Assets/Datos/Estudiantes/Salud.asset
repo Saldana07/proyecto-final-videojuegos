@@ -26,3 +26,6 @@ MonoBehaviour:
   segundosCongelar: 3
   multiplicadorAproximacion: 0.3
   frase: "\xA1Voy de turno!"
+  tamanoGrupo: 1
+  usaComplice: 0
+  vuelveAIntentar: 0

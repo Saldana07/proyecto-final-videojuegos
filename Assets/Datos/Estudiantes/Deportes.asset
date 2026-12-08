@@ -26,3 +26,6 @@ MonoBehaviour:
   segundosCongelar: 3
   multiplicadorAproximacion: 1
   frase: "\xA1Eso fue falta!"
+  tamanoGrupo: 3
+  usaComplice: 0
+  vuelveAIntentar: 0

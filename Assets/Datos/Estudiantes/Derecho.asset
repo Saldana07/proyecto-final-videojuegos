@@ -26,3 +26,6 @@ MonoBehaviour:
   segundosCongelar: 3
   multiplicadorAproximacion: 1
   frase: "\xA1Objeci\xF3n!"
+  tamanoGrupo: 1
+  usaComplice: 0
+  vuelveAIntentar: 0
