@@ -307,7 +307,7 @@ public class AliadosPartida : MonoBehaviour
         float mitad = forma == PrimitiveType.Capsule ? escala.y : escala.y * 0.5f;
         go.transform.position = pies + Vector3.up * mitad;
         go.transform.localScale = escala;
-        go.GetComponent<Renderer>().sharedMaterial = MaterialDe(color, false);
+        go.GetComponent<Renderer>().sharedMaterial = EstiloVisual.MaterialColor(color) ?? MaterialDe(color, false);
 
         var t = new GameObject("Letrero").AddComponent<TextMesh>();
         t.transform.SetParent(go.transform, false);
