@@ -254,6 +254,12 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
                     frenadoHasta = Mathf.Max(frenadoHasta, Time.time + impacto.frenarSegundos);
                 return;
             }
+            // Le tocó de rebote (estaba al lado del colado): se queja, pero la fila entiende.
+            if (impacto.colateral)
+            {
+                Decir(impacto.tipo == TipoHerramienta.Agua ? "¡Ey, me mojaste!" : "¡Ay, mi oído!", 1.2f);
+                return;
+            }
             if (EsInocente) OnFalsoPositivo?.Invoke(this);
             else OnActuoSobreAsegurado?.Invoke(this);
             return;

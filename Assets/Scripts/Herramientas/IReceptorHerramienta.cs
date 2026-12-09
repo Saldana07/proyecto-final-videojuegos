@@ -18,6 +18,9 @@ public struct ImpactoHerramienta
     // esta fracción de velocidad (0,5 = va 50 % más lento) mientras siga en el juego.
     public bool marcaEvidencia;
     public float ralentizar;
+    // Le tocó de rebote: el grito o la salpicadura iban por un colado con anillo y este estaba al
+    // lado. Si es inocente (o ya está adentro) se queja, pero no resta Paciencia.
+    public bool colateral;
 }
 
 // Todo lo que puede ser alcanzado por una herramienta implementa esta interfaz.

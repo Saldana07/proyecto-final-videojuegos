@@ -6,7 +6,8 @@ using UnityEngine.InputSystem;
 // con un alcance máximo (datos.alcance). 6 globos que se rellenan en el bebedero.
 // Al reventar mojan a todos los que estén dentro de la salpicadura (datos.radioRayo):
 // expulsa al instante a quien sea débil al agua y al resto lo frena 1 s (eso lo decide el
-// Estudiante según su FacultadData). Cuidado: también moja inocentes.
+// Estudiante según su FacultadData). También moja inocentes: si el globo alcanzó a un colado con
+// anillo, los de al lado solo se quejan; si no, el que recibió el golpe cuenta como falso positivo.
 //  · Con la herramienta elegida se ve la trayectoria y dónde va a caer (naranja = fuera de alcance).
 //  · El globo sale de la mano a los 0,25 s (la animación de lanzar de AnimacionJugador).
 //  · Choca con lo que encuentre en el camino: una pared o la maqueta de Artes lo revientan antes.
@@ -204,11 +205,8 @@ public class BotellaAgua : Herramienta
     public void Reventar(Vector3 punto, Collider directo, GameObject usuario, Vector3 origen)
     {
         if (datos == null) return;
-        var alcanzados = new HashSet<IReceptorHerramienta>();
-        int mojados = 0;
-        if (directo != null && Impactar(directo, origen, usuario, alcanzados)) mojados++;
-        foreach (var c in Physics.OverlapSphere(punto, datos.radioRayo, datos.MascaraObjetivos, QueryTriggerInteraction.Collide))
-            if (Impactar(c, origen, usuario, alcanzados)) mojados++;
+        var salpicados = Physics.OverlapSphere(punto, datos.radioRayo, datos.MascaraObjetivos, QueryTriggerInteraction.Collide);
+        int mojados = ImpactarArea(salpicados, origen, punto, usuario, directo);
 
         Sonar2D(datos.sonidoImpacto, datos.volumen);
 
