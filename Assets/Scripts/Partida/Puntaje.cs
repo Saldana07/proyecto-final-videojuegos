@@ -7,6 +7,7 @@ public static class Puntaje
     public const string RangoDerrota = "Expulsado";
 
     // E = frustrados / (frustrados + infiltrados) × 100 − 5 · falsos positivos, entre 0 y 100.
+    // La partida pasa solo los infiltrados delante del protagonista: los de detrás no lo atrasan.
     // Si no llegó ningún colado no hubo nada que defender: base 100.
     public static float Efectividad(int frustrados, int infiltrados, int falsosPositivos, float penalPorFalso = 5f)
     {

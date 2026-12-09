@@ -592,7 +592,8 @@ public class ResultadoPartida
     public static ResultadoPartida Calcular(EstadisticasPartida s, PartidaConfig c, int puesto, bool derrota, Fila fila)
     {
         var r = new ResultadoPartida();
-        r.efectividad = Puntaje.Efectividad(s.Frustrados, s.Infiltrados, s.falsosPositivos, c.penalEfectividadPorFalso);
+        // Solo cuentan los que se metieron delante: los de detrás no te atrasan (GDD 2.1).
+        r.efectividad = Puntaje.Efectividad(s.Frustrados, s.infiltradosDelante, s.falsosPositivos, c.penalEfectividadPorFalso);
         r.rango = Puntaje.Rango(r.efectividad, s.falsosPositivos, derrota);
         r.dignidadBonus = Puntaje.DignidadBonus(r.rango);
         r.minutosAlmuerzo = Puntaje.MinutosAlmuerzo(puesto, s.infiltradosDelante, c.minutosPorPersona);

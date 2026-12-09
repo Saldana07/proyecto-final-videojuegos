@@ -241,7 +241,7 @@ public class HUDPartida : MonoBehaviour
         var p = UIFabrica.Nodo("Estadísticas", capaJuego, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -22f), new Vector2(330f, 136f));
         UIFabrica.CajaEstilo(p, UIFabrica.Caja.Panel, true);
         txtStats = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Etiquetas", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 18f),
-            "FRUSTRADOS\nCOLADOS\nDIGNIDAD", 24, TextAnchor.MiddleLeft, Tenue);
+            "FRUSTRADOS\nDELANTE\nDIGNIDAD", 24, TextAnchor.MiddleLeft, Tenue);
         txtStats.lineSpacing = 1.25f;
         txtStatsNum = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Números", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 18f),
             "", 30, TextAnchor.MiddleRight, Color.white);
@@ -754,10 +754,11 @@ public class HUDPartida : MonoBehaviour
         Poner(txtEscandalo, $"ESCÁNDALO   <size=30><color=#{UIFabrica.Hex(Morado)}>{partida.Escandalo:0}</color></size>{efecto}");
 
         var s = partida.Stats;
-        txtStats.text = s.infiltradosDelante > 0 ? $"FRUSTRADOS\nCOLADOS  <size=18>({s.infiltradosDelante} DELANTE)</size>\nDIGNIDAD" : "FRUSTRADOS\nCOLADOS\nDIGNIDAD";
+        // Lo que cuenta son los colados delante de ti (te atrasan); los de detrás van aparte, en pequeño.
+        Poner(txtStats, s.infiltradosDetras > 0 ? $"FRUSTRADOS\nDELANTE  <size=18>(+{s.infiltradosDetras} DETRÁS)</size>\nDIGNIDAD" : "FRUSTRADOS\nDELANTE\nDIGNIDAD");
         sb.Clear();
         sb.Append("<color=#").Append(UIFabrica.Hex(Verde)).Append('>').Append(s.Frustrados).Append("</color>\n");
-        sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append('>').Append(s.Infiltrados).Append("</color>\n");
+        sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append('>').Append(s.infiltradosDelante).Append("</color>\n");
         sb.Append("<color=#").Append(UIFabrica.Hex(Amarillo)).Append('>').Append(s.dignidad).Append("</color>");
         txtStatsNum.text = sb.ToString();
     }
