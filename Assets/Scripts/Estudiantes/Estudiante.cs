@@ -5,8 +5,8 @@ using UnityEngine.AI;
 // Estudiante que llega a la fila (GDD 4.2). Dueño: Saldaña.
 // Máquina de estados: Merodeo → Aproximación → Intento → Asegurado / Expulsado / Desistido.
 // Recibe las herramientas de Carlos (IReceptorHerramienta) y avisa a Héctor con eventos.
-// Regla de oro: un colado solo es vulnerable en Merodeo, Aproximación o Intento;
-// cuando llega a Asegurado es intocable.
+// Regla de oro: un colado solo es vulnerable con anillo, en Aproximación (amarillo) o Intento
+// (rojo). Mientras da vueltas (Merodeo) todavía no ha hecho nada y cuando llega a Asegurado es intocable.
 [RequireComponent(typeof(NavMeshAgent))]
 public class Estudiante : MonoBehaviour, IReceptorHerramienta
 {
@@ -49,7 +49,7 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     public Estudiante Trato { get; private set; }
     public bool EsComplice => EsInocente && Trato != null;
     public bool Vulnerable => !EsInocente &&
-        (Estado == EstadoEstudiante.Merodeo || Estado == EstadoEstudiante.Aproximacion || Estado == EstadoEstudiante.Intento);
+        (Estado == EstadoEstudiante.Aproximacion || Estado == EstadoEstudiante.Intento);
 
     static readonly int IdBaseColor = Shader.PropertyToID("_BaseColor");
     static readonly int IdColor = Shader.PropertyToID("_Color");
@@ -259,7 +259,15 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
             return;
         }
 
-        // Colado en Merodeo, Aproximación o Intento: aquí sí se puede actuar.
+        // Colado que todavía da vueltas (sin anillo): no ha hecho nada, así que la herramienta no
+        // le hace nada. Tampoco castiga: no es inocente. Para espantarlo basta acercarse.
+        if (Estado == EstadoEstudiante.Merodeo)
+        {
+            Decir("¿Y yo qué hice?");
+            return;
+        }
+
+        // Colado con anillo (Aproximación o Intento): aquí sí se puede actuar.
         // Derecho (GDD 7.2): sin Evidencia "argumenta" y te congela la herramienta. La cámara
         // (su counter) trae la Evidencia consigo, así que esa sí lo saca.
         if (facultad != null && facultad.argumentaSinEvidencia && !TieneEvidencia && !impacto.marcaEvidencia)
