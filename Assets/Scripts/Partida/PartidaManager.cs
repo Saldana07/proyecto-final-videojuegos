@@ -57,18 +57,26 @@ public class PartidaManager : MonoBehaviour
     public ResultadoPartida Resultado { get; private set; }
     public float Velocidad { get; private set; } = 1f;   // F4 en depuración
 
-    // Escena de apertura (GDD 2.1): viñetas antes de la pantalla de reglas. Se ve una vez por sesión.
+    // Día de la semana que se juega (0 = lunes). En la intro sigue a Semana (Carlos), que se puede
+    // cambiar desde la selección de herramientas; al empezar queda fijo, así los resultados hablan
+    // del día jugado aunque Semana ya haya avanzado al siguiente.
+    public int Dia => diaAlEmpezar >= 0 ? diaAlEmpezar : Semana.Dia;
+    public string NombreDia => Semana.Nombre(Dia);
+    public HistoriaDia HistoriaHoy => Cfg.HistoriaDe(Dia);
+    int diaAlEmpezar = -1;
+
+    // Historia del día (GDD 2.1): viñetas antes de la pantalla de reglas. Se ven una vez por día.
     public int PasoHistoria { get; private set; }
-    public int TotalHistoria => Cfg.historiaApertura != null ? Cfg.historiaApertura.Length : 0;
+    public int TotalHistoria => HistoriaHoy != null && HistoriaHoy.vinetas != null ? HistoriaHoy.vinetas.Length : 0;
     public bool EnHistoria => Estado == EstadoPartida.Intro && PasoHistoria < TotalHistoria;
-    public string TextoHistoria => EnHistoria ? Cfg.historiaApertura[PasoHistoria] : "";
+    public string TextoHistoria => EnHistoria ? HistoriaHoy.vinetas[PasoHistoria] : "";
     public event Action HistoriaCambiada;
-    static bool historiaVista;
+    static int diaHistoriaVista = -1;
     CamaraIsometrica camIso;
     Transform foco;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ReiniciarEstatico() => historiaVista = false;   // también sin recarga de dominio en el editor
+    static void ReiniciarEstatico() => diaHistoriaVista = -1;   // también sin recarga de dominio en el editor
 
     public PartidaConfig Cfg => config != null ? config : (configPorDefecto ??= ScriptableObject.CreateInstance<PartidaConfig>());
     public float Progreso => Mathf.Clamp01(Segundos / Mathf.Max(1f, Cfg.duracion));
@@ -139,7 +147,7 @@ public class PartidaManager : MonoBehaviour
 
     void Start()
     {
-        if (saltarIntro || historiaVista) PasoHistoria = TotalHistoria;
+        if (saltarIntro || diaHistoriaVista == Dia) PasoHistoria = TotalHistoria;
         if (saltarIntro) { Empezar(); return; }
         if (EnHistoria) IniciarHistoria();
     }
@@ -223,7 +231,7 @@ public class PartidaManager : MonoBehaviour
     public void TerminarHistoria()
     {
         PasoHistoria = TotalHistoria;
-        historiaVista = true;
+        diaHistoriaVista = Dia;
         if (camIso != null && jugador != null)
         {
             camIso.objetivo = jugador.transform;
@@ -233,16 +241,16 @@ public class PartidaManager : MonoBehaviour
         HistoriaCambiada?.Invoke();
     }
 
-    // La cámara recorre la fila: tu puesto, la puerta, la zona caliente, tu puesto y tú.
+    // La cámara recorre la fila (tu puesto, la puerta, la zona caliente...) y en la última viñeta llega a ti.
     Vector3 PuntoFoco(int paso)
     {
-        if (fila == null) return jugador != null ? jugador.transform.position : Vector3.zero;
+        Vector3 tu = jugador != null ? jugador.transform.position : Vector3.zero;
+        if (fila == null || paso >= TotalHistoria - 1) return fila == null || jugador != null ? tu : fila.Posicion(fila.puestoJugador);
         int tuyo = Mathf.Clamp(fila.puestoJugador, 0, fila.Cantidad - 1);
-        switch (paso)
+        switch (paso % 3)
         {
             case 1: return fila.Posicion(0);
             case 2: return fila.Posicion(tuyo / 2);
-            case 4: return jugador != null ? jugador.transform.position : fila.Posicion(tuyo);
             default: return fila.Posicion(tuyo);
         }
     }
@@ -259,6 +267,7 @@ public class PartidaManager : MonoBehaviour
     public void Empezar()
     {
         if (Estado != EstadoPartida.Intro) return;
+        diaAlEmpezar = Semana.Dia;
         CambiarEstado(EstadoPartida.Jugando);
         Time.timeScale = Velocidad;
         // Un cuadro después: el mismo clic que empieza la partida no debe disparar una herramienta.
