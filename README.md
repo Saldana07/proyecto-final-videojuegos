@@ -237,6 +237,9 @@ Implementa la parte de Héctor del reparto del GDD (sección 14.3): el GameManag
 | `Scripts/Partida/UIFabrica.cs` | Arma la interfaz en código (uGUI), sin prefabs que choquen en Git |
 | `Scripts/Partida/AudioPartida.cs` | Sonidos en 2D: agua, megáfono, relleno, sin munición, expulsado, falso positivo, colado y timbre (el silbato, la cámara y los conos traen su sonido en su `HerramientaData`) |
 | `Scripts/Partida/AmbientePartida.cs` | Ambiente de la plazoleta en loop: sube con el avance de la partida, baja en la pausa y se apaga con el timbre |
+| `Scripts/Partida/EstiloVisual.cs` | Estilo visual tipo Fortnite (PBR estilizado): sol cálido, cielo azul, posproceso (ACES, saturación, bloom, sombras frías) y el shader de personajes |
+| `Resources/Estilo/PersonajeEstilizado.shader` | Shader de personajes: colores vivos, pies más oscuros, luz suave, sombras azuladas y contorno iluminado (rim light) |
+| `Scripts/Partida/ModeloJugador.cs` | Modelo 3D del protagonista (`Resources/Jugador`, 24 mil triángulos) en lugar de la cápsula; como no tiene animaciones, se balancea y se inclina al caminar |
 | `Scripts/Partida/MarcadoresFila.cs` | Arte de la fila: zona caliente pintada en el piso, "TU PUESTO #40" y la puerta del restaurante |
 | `Scripts/Partida/MedidorRendimiento.cs` | FPS en pantalla (F3) e informe `Logs/rendimiento_*.txt` al terminar cada partida |
 | `Scripts/Partida/TelemetriaPartida.cs` | Telemetría CSV del GDD: `Logs/telemetria_*.csv` con cada cambio de estado e impacto |
