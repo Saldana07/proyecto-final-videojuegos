@@ -11,7 +11,7 @@ public class SeleccionHerramientas : MonoBehaviour
 {
     public PartidaManager partida;
     public CinturonHerramientas cinturon;
-    [Tooltip("Muestra < > para cambiar de día en la pantalla de inicio (pruebas y demo).")]
+    [Tooltip("Muestra < > para cambiar de día en la preparación (pruebas). Solo en el editor y en builds de desarrollo: en la build final no se puede saltar la semana.")]
     public bool permitirCambiarDia = true;
 
     readonly List<Herramienta> todas = new();
@@ -155,7 +155,7 @@ public class SeleccionHerramientas : MonoBehaviour
             botones.Add((h, b, t, (Image)b.targetGraphic, ico));
         }
 
-        if (permitirCambiarDia)
+        if (permitirCambiarDia && Debug.isDebugBuild)
         {
             var antes = UIFabrica.Boton(canvas.transform, "<", Vector2.zero, new Vector2(50f, 40f), new Color(0.25f, 0.28f, 0.35f), () => CambiarDia(-1));
             var despues = UIFabrica.Boton(canvas.transform, ">", Vector2.zero, new Vector2(50f, 40f), new Color(0.25f, 0.28f, 0.35f), () => CambiarDia(+1));
