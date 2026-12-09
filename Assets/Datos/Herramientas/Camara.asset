@@ -16,7 +16,7 @@ MonoBehaviour:
   nombre: "C\xE1mara"
   icono: {fileID: 0}
   color: {r: 1, g: 0.4, b: 0.9, a: 1}
-  diaDesbloqueo: 2
+  diaDesbloqueo: 9
   alcance: 12
   aperturaCono: 45
   radioRayo: 0.4

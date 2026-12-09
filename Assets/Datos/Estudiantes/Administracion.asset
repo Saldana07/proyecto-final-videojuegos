@@ -21,7 +21,7 @@ MonoBehaviour:
   resistencia: 0
   tiempoIntento: 3
   velocidad: 1.6
-  diaAparicion: 2
+  diaAparicion: 99
   argumentaSinEvidencia: 0
   segundosCongelar: 3
   multiplicadorAproximacion: 1

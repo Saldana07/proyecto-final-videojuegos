@@ -218,7 +218,7 @@ public class PartidaManager : MonoBehaviour
                 break;
 
             case EstadoPartida.Terminada:
-                if (Pulso(kb?.rKey) || Pulso(kb?.enterKey)) Reiniciar();
+                if (Pulso(kb?.rKey) || Pulso(kb?.enterKey)) Continuar();
                 break;
         }
     }
@@ -330,6 +330,17 @@ public class PartidaManager : MonoBehaviour
             if (Application.isPlaying) StartCoroutine(PermitirControlLuego());
             else PermitirControl(true);
         }
+    }
+
+    // Ganó el último día (viernes): se completó la semana.
+    public bool SemanaCompletada => Estado == EstadoPartida.Terminada && !Derrota && Semana.EsUltimoDia(Dia);
+
+    // Botón de los resultados: siguiente día, repetir el día perdido o, si se completó la semana,
+    // empezar una semana nueva desde el lunes.
+    public void Continuar()
+    {
+        if (SemanaCompletada && !ModoPruebaRendimiento) Semana.Reiniciar();
+        Reiniciar();
     }
 
     public void Reiniciar()

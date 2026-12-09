@@ -23,7 +23,7 @@ public class FacultadData : ScriptableObject
     public float tiempoIntento = 2f;
     [Tooltip("Metros por segundo caminando.")]
     public float velocidad = 1.8f;
-    [Tooltip("Día de la semana en que aparece (1 = lunes).")]
+    [Tooltip("Día en que aparece (1 = lunes, 2 = miércoles, 3 = viernes). 99 = fuera del juego (recortada).")]
     public int diaAparicion = 1;
 
     [Header("Comportamiento especial (GDD 7.2)")]

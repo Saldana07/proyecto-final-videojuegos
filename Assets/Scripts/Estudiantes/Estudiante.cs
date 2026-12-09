@@ -63,6 +63,7 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     Collider colision;
     GameObject tell;
     GameObject accesorio;   // mano levantada del cómplice o reloj del primíparo
+    Renderer[] piel;        // modelo 3D (PielEstudiante); null = se dibuja la cápsula
     MaterialPropertyBlock bloque;
     Color colorCuerpo;
     float destello;
@@ -86,6 +87,23 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     string burbuja;
     float burbujaHasta;
 
+    // Con "Enter Play Mode Options" los static sobreviven entre un Play y otro: se limpian aquí
+    // para no arrastrar suscriptores ni referencias de la partida anterior.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ReiniciarEstaticos()
+    {
+        OnExpulsado = null;
+        OnAsegurado = null;
+        OnDesistido = null;
+        OnFalsoPositivo = null;
+        OnActuoSobreAsegurado = null;
+        OnCambioEstado = null;
+        OnArgumento = null;
+        OnTratoRoto = null;
+        configPorDefecto = null;
+        jugador = null;
+    }
+
     ConfigEstudiantes Cfg
     {
         get
@@ -105,6 +123,8 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         // Todos con colores apagados: la facultad se reconoce por el tell, no por el color (GDD 7.3 y 12.4).
         colorCuerpo = Color.HSVToRGB(Random.value, 0.2f, Random.Range(0.55f, 0.8f));
         if (anillo != null) anillo.enabled = false;
+        // Algunos estudiantes usan un modelo 3D al azar (Resources/Estudiantes/Skins).
+        if (GetComponent<PielEstudiante>() == null) gameObject.AddComponent<PielEstudiante>();
     }
 
     void OnDestroy()
@@ -750,6 +770,15 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         if (NavMesh.SamplePosition(cerca, out NavMeshHit hit, 4f, NavMesh.AllAreas)) pos = hit.position;
         transform.position = pos;
         agente.enabled = true;
+        if (!agente.isOnNavMesh)
+        {
+            // El NavMesh pudo quedar descargado (Play sin recargar escena): se registra otra vez.
+            agente.enabled = false;
+            AsegurarNavMesh.Reparar();
+            if (NavMesh.SamplePosition(cerca, out hit, 4f, NavMesh.AllAreas)) pos = hit.position;
+            transform.position = pos;
+            agente.enabled = true;
+        }
         if (agente.isOnNavMesh) agente.Warp(pos);
         else Debug.LogWarning($"[Saldaña] '{name}' quedó fuera del NavMesh en {pos}. ¿Horneaste el NavMesh? (objeto NavMesh → NavMeshSurface → Bake)", this);
     }
@@ -800,6 +829,51 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         if (facultad == null || facultad.tellPrefab == null) return;
         tell = Instantiate(facultad.tellPrefab, puntoTell != null ? puntoTell : transform, false);
         tell.SetActive(false);
+        if (piel != null) AjustarTellAlModelo();
+    }
+
+    // Los tells se hicieron para la cápsula (gruesa). Sobre un modelo 3D, la "camiseta" y la "bata"
+    // eran barriles que lo envolvían: se quitan (Deportes ya viste ropa deportiva) y lo demás
+    // (cruz, número, balón, celular, maqueta) se acerca al cuerpo.
+    // Modelos 3D de los tells sobre un estudiante con modelo: nombre de la pieza → (modelo, centro
+    // respecto al PuntoTell, alto en metros, giro). Las piezas sin modelo se acercan al cuerpo.
+    static readonly System.Collections.Generic.Dictionary<string, (string modelo, Vector3 centro, float alto, Vector3 giro)> ModelosTell = new()
+    {
+        { "Audifonos", ("Audifonos", new Vector3(0f, 0.36f, 0f), 0.2f, Vector3.zero) },
+        { "Celular", ("Celular", new Vector3(0.1f, -0.05f, 0.26f), 0.15f, new Vector3(-135f, 0f, 0f)) },
+        { "Maqueta", ("Maqueta", new Vector3(0f, -0.22f, 0.33f), 0.3f, Vector3.zero) },
+        { "Balon", ("Balon", new Vector3(-0.27f, -0.42f, 0.06f), 0.23f, Vector3.zero) },
+        { "Numero", ("Numero", new Vector3(0f, 0.02f, -0.16f), 0.2f, new Vector3(0f, 180f, 0f)) },
+        { "Cruz horizontal", ("Cruz", new Vector3(0f, 0f, 0.16f), 0.14f, Vector3.zero) },
+        { "Cruz espalda h", ("Cruz", new Vector3(0f, 0f, -0.16f), 0.14f, new Vector3(0f, 180f, 0f)) },
+    };
+
+    void AjustarTellAlModelo()
+    {
+        if (tell == null || tell.transform.Find("Modelos (piel)") != null) return;
+        new GameObject("Modelos (piel)").transform.SetParent(tell.transform, false);
+        foreach (Transform t in tell.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == tell.transform || t.name == "Modelos (piel)" || t.parent != tell.transform) continue;
+            if (t.name == "Cruz vertical" || t.name == "Cruz espalda v") { t.gameObject.SetActive(false); continue; }
+            if (ModelosTell.TryGetValue(t.name, out var m))
+            {
+                var go = DecoracionPlazoleta.ModeloCentrado(m.modelo, m.alto, m.giro);
+                if (go != null)
+                {
+                    go.name = t.name + " (modelo)";
+                    go.transform.SetParent(tell.transform, false);
+                    go.transform.localPosition += m.centro;
+                    t.gameObject.SetActive(false);
+                    continue;
+                }
+            }
+            if (t.name == "Camiseta" || t.name == "Bata") { t.gameObject.SetActive(false); continue; }
+            Vector3 p = t.localPosition;
+            if (Mathf.Abs(p.z) > 0.3f) p.z *= 0.55f;
+            if (Mathf.Abs(p.x) > 0.3f) p.x *= 0.75f;
+            t.localPosition = p;
+        }
     }
 
     void MostrarTell(bool ver)
@@ -811,6 +885,18 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     void PonerAccesorio(Vector3 posLocal, Vector3 escala, Color color)
     {
         QuitarAccesorio();
+        // Con modelo 3D, el reloj del primíparo es un reloj de pulsera en la muñeca derecha.
+        if (piel != null && color == ColorReloj)
+        {
+            accesorio = DecoracionPlazoleta.ModeloCentrado("Reloj", 0.1f, new Vector3(0f, 90f, 0f));
+            if (accesorio != null)
+            {
+                accesorio.name = "Accesorio (reloj)";
+                accesorio.transform.SetParent(transform, false);
+                accesorio.transform.localPosition += new Vector3(0.23f, 0.9f, 0.03f);
+                return;
+            }
+        }
         accesorio = GameObject.CreatePrimitive(PrimitiveType.Cube);
         accesorio.name = "Accesorio";
         Destroy(accesorio.GetComponent<Collider>());
@@ -833,19 +919,46 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         accesorio = null;
     }
 
+    // Lo llama PielEstudiante cuando a este estudiante le toca un modelo 3D: la cápsula deja de
+    // dibujarse y los avisos de color (evidencia, frenado, golpe) se aplican sobre el modelo.
+    public void UsarPiel(Renderer[] renderers)
+    {
+        piel = renderers;
+        foreach (string n in new[] { "Cuerpo", "Frente" })
+        {
+            var t = transform.Find(n);
+            if (t != null && t.TryGetComponent(out Renderer r)) r.enabled = false;
+        }
+        colorPintado = new Color(-1f, -1f, -1f, -1f);
+        AjustarTellAlModelo();
+    }
+
     void Pintar()
     {
-        if (cuerpo == null) return;
-        Color c = colorCuerpo;
+        if (cuerpo == null && piel == null) return;
+        // Con modelo 3D la base es blanco (se ve su textura tal cual); con cápsula, su color apagado
+        // (un poco más clara: la fila está bajo el techo, a la sombra).
+        Color c = piel != null ? new Color(1.15f, 1.15f, 1.15f) : colorCuerpo;
         if (TieneEvidencia) c = Color.Lerp(c, Color.magenta, 0.35f);
         if (Time.time < frenadoHasta) c = Color.Lerp(c, Color.cyan, 0.6f);
-        if (destello > 0f) c = Color.white;
+        if (destello > 0f) c = piel != null ? new Color(2.5f, 2.5f, 2.5f) : Color.white;
         if (c == colorPintado) return;
         colorPintado = c;
-        cuerpo.GetPropertyBlock(bloque);
+        if (piel != null)
+        {
+            foreach (var r in piel) PintarRenderer(r, c);
+            return;
+        }
+        PintarRenderer(cuerpo, c);
+    }
+
+    void PintarRenderer(Renderer r, Color c)
+    {
+        if (r == null) return;
+        r.GetPropertyBlock(bloque);
         bloque.SetColor(IdBaseColor, c);
         bloque.SetColor(IdColor, c);
-        cuerpo.SetPropertyBlock(bloque);
+        r.SetPropertyBlock(bloque);
     }
 
     // Anillo en el piso (GDD 12.3): amarillo = Aproximación, rojo = Intento.

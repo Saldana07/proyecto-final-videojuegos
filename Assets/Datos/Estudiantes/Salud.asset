@@ -18,10 +18,10 @@ MonoBehaviour:
   colorAcento: {r: 0.98, g: 0.98, b: 0.98, a: 1}
   tellPrefab: {fileID: 7029172135627834228, guid: 5bcac561bb9147edbbfc4536139259a1, type: 3}
   counter: 4
-  resistencia: 2
+  resistencia: 0
   tiempoIntento: 1.5
   velocidad: 2.6
-  diaAparicion: 4
+  diaAparicion: 2
   argumentaSinEvidencia: 0
   segundosCongelar: 3
   multiplicadorAproximacion: 0.3

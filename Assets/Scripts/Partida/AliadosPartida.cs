@@ -204,6 +204,9 @@ public class AliadosPartida : MonoBehaviour
         // Se para al lado de la fila, en el puesto más cercano al jugador.
         Vector3 pos = PuestoCercano(out Vector3 lado) + lado * 0.9f;
         var go = Figura("Sapo", PrimitiveType.Capsule, pos, new Vector3(0.6f, 0.85f, 0.6f), new Color(0.3f, 0.75f, 0.35f), "SAPO");
+        // Un estudiante de camiseta verde, quieto al lado de la fila.
+        VestirPersona(go, pos, "Estudiantes/Skins/Camiseta", Resources.Load<Texture2D>("Estudiantes/Skins/Texturas/Camiseta/Camiseta_verde_negro"),
+            "Estudiantes/Animaciones/Quieto", "Sapo");
         Anillo(go.transform, pos, Cfg.radioSapo, new Color(0.3f, 0.9f, 0.4f, 0.6f));
         activos.Add(new Activo { tipo = TipoAliado.Sapo, go = go, hasta = float.PositiveInfinity });
         Aviso?.Invoke("¡El Sapo vigila este lado de la fila!", true);
@@ -213,6 +216,7 @@ public class AliadosPartida : MonoBehaviour
     {
         Vector3 pos = DelanteDelJugador(1.6f);
         var go = Figura("Vendedor de tinto", PrimitiveType.Cube, pos, new Vector3(1.4f, 1f, 0.9f), new Color(0.55f, 0.35f, 0.2f), "TINTO");
+        Vestir(go, "CarritoTinto", pos, 2.2f, 2.7f);
         // Bloquea el paso de verdad: los colados recalculan su camino y lo rodean.
         var obstaculo = go.AddComponent<NavMeshObstacle>();
         obstaculo.shape = NavMeshObstacleShape.Box;
@@ -227,6 +231,7 @@ public class AliadosPartida : MonoBehaviour
     {
         Vector3 pos = DelanteDelJugador(1.2f);
         var go = Figura("Chismoso", PrimitiveType.Capsule, pos, new Vector3(0.6f, 0.85f, 0.6f), new Color(0.65f, 0.35f, 0.85f), "CHISMOSO");
+        VestirChismoso(go, pos);
         Anillo(go.transform, pos, Cfg.radioChismoso, new Color(0.8f, 0.4f, 1f, 0.6f));
         activos.Add(new Activo { tipo = TipoAliado.Chismoso, go = go, hasta = Time.time + Cfg.duracionChismoso });
         Aviso?.Invoke("¡El chismoso ya está regando el chisme!", true);
@@ -238,6 +243,7 @@ public class AliadosPartida : MonoBehaviour
         partida.ConsumirEscandalo();
         Vector3 pos = DelanteDelJugador(1f);
         var go = Figura("Vigilante", PrimitiveType.Capsule, pos, new Vector3(0.7f, 0.95f, 0.7f), new Color(0.2f, 0.3f, 0.6f), "VIGILANTE");
+        Vestir(go, "Vigilante", pos, 1.8f, 2.3f);
         activos.Add(new Activo { tipo = TipoAliado.Vigilante, go = go, hasta = Time.time + 3f });
 
         int sacados = 0;
@@ -296,6 +302,70 @@ public class AliadosPartida : MonoBehaviour
         }
         lado = fila.LadoEn(mejor);
         return fila.Posicion(mejor);
+    }
+
+    // =============================== Modelos 3D (Saldaña) ===============================
+    // La figura provisional (cápsula o caja) deja de dibujarse y se pone el modelo: el carrito de
+    // tintos, el policía (vigilante) o un clon del protagonista (chismoso). El letrero se sube para
+    // que quede por encima del modelo. Si el modelo no está, se queda la figura.
+
+    // Mirando hacia el jugador.
+    float GiroHaciaJugador(Vector3 pos)
+    {
+        var j = partida.Jugador;
+        if (j == null) return 0f;
+        Vector3 d = Plano(j.position - pos);
+        return d.sqrMagnitude > 0.01f ? Quaternion.LookRotation(d).eulerAngles.y : 0f;
+    }
+
+    void Vestir(GameObject figura, string recurso, Vector3 pies, float alto, float alturaLetrero)
+    {
+        var m = DecoracionPlazoleta.Modelo(recurso, pies, alto, GiroHaciaJugador(pies), figura.transform);
+        if (m == null) return;
+        OcultarFigura(figura, pies, alturaLetrero);
+    }
+
+    void VestirChismoso(GameObject figura, Vector3 pies) =>
+        VestirPersona(figura, pies, "Jugador/Mixamo/Protagonista", Resources.Load<Texture2D>("Jugador/ModeloJugador_Albedo"),
+            "Jugador/Mixamo/Quieto", "Chismoso");
+
+    // Una persona animada (modelo con esqueleto + animación en bucle) en lugar de la figura.
+    void VestirPersona(GameObject figura, Vector3 pies, string recurso, Texture2D textura, string animacion, string nombre)
+    {
+        var prefab = Resources.Load<GameObject>(recurso);
+        if (prefab == null) return;
+        var go = Instantiate(prefab);
+        go.name = nombre + " (modelo)";
+        foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+        var rs = go.GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0) { Destroy(go); return; }
+        go.transform.rotation = Quaternion.Euler(0f, GiroHaciaJugador(pies), 0f);
+        Bounds b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        go.transform.localScale *= 1.75f / Mathf.Max(0.01f, b.size.y);
+        b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        go.transform.position += pies - new Vector3(b.center.x, b.min.y, b.center.z);
+        // Mismo material que el protagonista (ModeloJugador).
+        var mat = EstiloVisual.MaterialPersonaje(textura, nombre);
+        foreach (var r in rs)
+        {
+            if (mat != null) r.sharedMaterial = mat;
+            if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
+        }
+        AnimationClip quieto = null;
+        foreach (var c in Resources.LoadAll<AnimationClip>(animacion))
+            if (c != null && !c.name.StartsWith("__preview__")) { quieto = c; break; }
+        if (quieto != null) go.AddComponent<AnimarEnBucle>().Iniciar(quieto);
+        go.transform.SetParent(figura.transform, true);
+        OcultarFigura(figura, pies, 2.25f);
+    }
+
+    static void OcultarFigura(GameObject figura, Vector3 pies, float alturaLetrero)
+    {
+        if (figura.TryGetComponent(out Renderer r)) r.enabled = false;
+        var letrero = figura.transform.Find("Letrero");
+        if (letrero != null) letrero.position = pies + Vector3.up * alturaLetrero;
     }
 
     // Figura provisional (primitiva) con su letrero encima, del mismo estilo que los estudiantes.
