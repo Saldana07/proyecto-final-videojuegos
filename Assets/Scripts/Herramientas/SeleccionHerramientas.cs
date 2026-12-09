@@ -244,7 +244,7 @@ public class SeleccionHerramientas : MonoBehaviour
     void Refrescar()
     {
         if (txtTienda != null) txtTienda.text = $"Tienda · Dignidad {Semana.Dignidad}";
-        if (txtDignidad != null) txtDignidad.text = $"Tienes {Semana.Dignidad} de Dignidad (+10 por expulsado, +5 por desistido, bono por rango)";
+        if (txtDignidad != null) txtDignidad.text = $"Tienes {Semana.Dignidad} de Dignidad guardada · es la misma que paga los aliados (Q) en la partida";
         foreach (var (d, i, b, t, img) in botonesMejora)
         {
             var m = d.mejoras[i];

@@ -245,7 +245,7 @@ public class HUDPartida : MonoBehaviour
         var p = UIFabrica.Nodo("Estadísticas", capaJuego, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -22f), new Vector2(330f, 136f));
         UIFabrica.CajaEstilo(p, UIFabrica.Caja.Panel, true);
         txtStats = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Etiquetas", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 18f),
-            "FRUSTRADOS\nDELANTE\nDIGNIDAD", 24, TextAnchor.MiddleLeft, Tenue);
+            "FRUSTRADOS\nDELANTE\nDIGNIDAD HOY", 24, TextAnchor.MiddleLeft, Tenue);
         txtStats.lineSpacing = 1.25f;
         txtStatsNum = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Números", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 18f),
             "", 30, TextAnchor.MiddleRight, Color.white);
@@ -271,6 +271,7 @@ public class HUDPartida : MonoBehaviour
             "ALIADOS", 30, TextAnchor.MiddleLeft, Amarillo);
         txtAliadosDignidad = UIFabrica.Texto(UIFabrica.Nodo("Dignidad", abierto, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -10f), new Vector2(180f, 36f)),
             "", 24, TextAnchor.MiddleRight, Color.white);
+        txtAliadosDignidad.horizontalOverflow = HorizontalWrapMode.Overflow;
         for (int i = 0; i < 4; i++)
         {
             float y = -56f - i * 66f;
@@ -449,10 +450,14 @@ public class HUDPartida : MonoBehaviour
                       .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s. Si te sirves tarde, repites el día.\n\n");
                 sb.Append(Titular("LA REGLA DE ORO"));
                 sb.Append("Un colado solo es vulnerable mientras se mete: anillo <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">amarillo</color> (se acerca) o ");
-                sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Cuando ya quedó adentro, es intocable.\n\n");
+                sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Sin anillo la herramienta no le hace nada, y cuando ya quedó adentro es intocable. ");
+                sb.Append("Encima del anillo sale su facultad.\n\n");
                 sb.Append(Titular("CUIDADO CON LOS INOCENTES"));
-                sb.Append("No tienen anillo. Si los atacas, la <color=#").Append(UIFabrica.Hex(Verde)).Append(">Paciencia</color> de la fila baja y en 0 te sacan a ti. ");
-                sb.Append("Cada colado que entra delante sube el <color=#").Append(UIFabrica.Hex(Morado)).Append(">Escándalo</color>.");
+                sb.Append("Si atacas a alguien sin anillo, la <color=#").Append(UIFabrica.Hex(Verde)).Append(">Paciencia</color> de la fila baja y en 0 te sacan a ti. ");
+                sb.Append("Los que salpicas o alcanzas de rebote al sacar a un colado no cuentan.\n\n");
+                sb.Append(Titular("ESCÁNDALO"));
+                sb.Append("Cada colado que entra delante sube el <color=#").Append(UIFabrica.Hex(Morado)).Append(">Escándalo</color> y con él llegan más colados; cada uno que frustras lo baja. ");
+                if (cfg != null) sb.Append("Desde ").Append(cfg.escandaloVigilante.ToString("0")).Append(" puedes llamar al vigilante (Q, 4).");
                 break;
             case 1:
                 sb.Append(Titular("CADA FACULTAD TIENE SU SEÑAL Y SU HERRAMIENTA"));
@@ -464,14 +469,14 @@ public class HUDPartida : MonoBehaviour
                         sb.Append("<color=#").Append(UIFabrica.Hex(fac.colorAcento)).Append(">").Append(fac.nombre.ToUpperInvariant()).Append("</color>");
                         if (fac.diaAparicion == dia + 1 && dia > 0) sb.Append("  <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">NUEVA</color>");
                         sb.Append("\n<size=24>").Append(fac.tell).Append(".  Lo saca: <color=#").Append(UIFabrica.Hex(Verde)).Append(">")
-                          .Append(NombreHerramienta(fac.counter)).Append("</color>  ·  no le hace nada: <color=#").Append(UIFabrica.Hex(Rojo)).Append(">")
-                          .Append(NombreHerramienta(fac.resistencia)).Append("</color></size>\n\n");
+                          .Append(NombreHerramienta(fac.counter)).Append("</color>  ·  ").Append(fac.vuelveAIntentar ? "lo aleja un rato: " : "no le hace nada: ")
+                          .Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">").Append(NombreHerramienta(fac.resistencia)).Append("</color></size>\n\n");
                     }
                 break;
             default:
                 sb.Append(Titular("CONTROLES"));
                 sb.Append("WASD  ·  moverse\nMOUSE  ·  apuntar\nCLIC  ·  usar la herramienta\n1 – 3  ·  sacar una herramienta (otra vez: guardarla)\nV  ·  cambiar cámara (isométrica / al hombro)\n");
-                sb.Append("CLIC DERECHO  ·  poner conos\nQ  ·  aliados (se pagan con Dignidad)\nESC  ·  pausa\nF3  ·  ver FPS");
+                sb.Append("CLIC DERECHO  ·  poner conos\nQ  ·  aliados (se pagan con Dignidad: la misma de la tienda)\nESC  ·  pausa\nF3  ·  ver FPS");
                 break;
         }
         return sb.ToString();
@@ -510,6 +515,9 @@ public class HUDPartida : MonoBehaviour
         textoGuia = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", marco, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 34f),
             "", 28, TextAnchor.UpperLeft, Color.white);
         textoGuia.lineSpacing = 1.05f;
+        textoGuia.resizeTextForBestFit = true;   // si una pestaña trae mucho texto, se achica en vez de salirse
+        textoGuia.resizeTextMinSize = 18;
+        textoGuia.resizeTextMaxSize = 28;
     }
 
     void ConstruirOpciones()
@@ -716,6 +724,7 @@ public class HUDPartida : MonoBehaviour
         AnimarVineta();
         ActualizarArriba(dt);
         ActualizarHerramientas();
+        PistaManosLibres();
         ActualizarColados();
         ActualizarBebedero();
         ActualizarAliados();
@@ -760,7 +769,7 @@ public class HUDPartida : MonoBehaviour
 
         var s = partida.Stats;
         // Lo que cuenta son los colados delante de ti (te atrasan); los de detrás van aparte, en pequeño.
-        Poner(txtStats, s.infiltradosDetras > 0 ? $"FRUSTRADOS\nDELANTE  <size=18>(+{s.infiltradosDetras} DETRÁS)</size>\nDIGNIDAD" : "FRUSTRADOS\nDELANTE\nDIGNIDAD");
+        Poner(txtStats, s.infiltradosDetras > 0 ? $"FRUSTRADOS\nDELANTE  <size=18>(+{s.infiltradosDetras} DETRÁS)</size>\nDIGNIDAD HOY" : "FRUSTRADOS\nDELANTE\nDIGNIDAD HOY");
         sb.Clear();
         sb.Append("<color=#").Append(UIFabrica.Hex(Verde)).Append('>').Append(s.Frustrados).Append("</color>\n");
         sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append('>').Append(s.infiltradosDelante).Append("</color>\n");
@@ -805,6 +814,26 @@ public class HUDPartida : MonoBehaviour
             r.estado.text = estado;
             r.estado.color = ce;
         }
+    }
+
+    // Se empieza con las manos libres (para no apuntar todo el tiempo): al principio se dice qué
+    // tecla saca la primera herramienta, y un clic con las manos vacías recuerda las teclas.
+    bool pistaInicial;
+    void PistaManosLibres()
+    {
+        if (cinturon == null || partida.Estado != EstadoPartida.Jugando || !cinturon.enabled || cinturon.Actual != null) return;
+        if (aliados != null && aliados.MenuAbierto) return;
+        if (!pistaInicial && partida.Segundos > 0.6f && cinturon.Herramientas.Count > 0)
+        {
+            pistaInicial = true;
+            var h = cinturon.Herramientas[0];
+            if (h != null && h.datos != null) Banner($"PULSA 1 PARA SACAR: {h.datos.nombre.ToUpperInvariant()}", Amarillo, 2.6f);
+            return;
+        }
+        var mouse = Mouse.current;
+        bool sobreUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame && !sobreUI)
+            Banner("MANOS LIBRES · PULSA 1, 2 O 3", Color.white, 1.4f);
     }
 
     void AlCambioEstado(Estudiante e, EstadoEstudiante s)
@@ -996,7 +1025,8 @@ public class HUDPartida : MonoBehaviour
             return;
         }
 
-        Poner(txtAliadosDignidad, $"DIGNIDAD  <color=#{UIFabrica.Hex(Amarillo)}>{partida.DignidadDisponible}</color>");
+        // Lo que se puede gastar: lo de hoy más lo guardado de días anteriores (es la misma de la tienda).
+        Poner(txtAliadosDignidad, $"<size=18>HOY + GUARDADA</size>  <color=#{UIFabrica.Hex(Amarillo)}>{partida.DignidadDisponible}</color>");
         for (int i = 0; i < 4; i++)
         {
             var t = OrdenAliados[i];
