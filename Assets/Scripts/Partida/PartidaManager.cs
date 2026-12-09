@@ -86,6 +86,9 @@ public class PartidaManager : MonoBehaviour
     public int PuestoJugador => (fila != null ? fila.puestoJugador + 1 : 11) + Cfg.personasMasAdelante;
     // Hora (en minutos del día) en que se serviría el almuerzo con los infiltrados de ahora.
     public float MinutoServidoEstimado => Cfg.minutoFin + Puntaje.MinutosAlmuerzo(PuestoJugador, Stats.infiltradosDelante, Cfg.minutosPorPersona);
+    public Transform Jugador => jugador != null ? jugador.transform : null;
+    // Lo que se puede gastar en aliados: lo guardado de días anteriores más lo ganado hoy.
+    public int DignidadDisponible => Semana.Dignidad + Mathf.Max(0, Stats.dignidad);
 
     public event Action<EstadoPartida> EstadoCambiado;
     public event Action<EventoPartida, Estudiante, string> Evento;   // texto corto para el aviso
@@ -95,7 +98,12 @@ public class PartidaManager : MonoBehaviour
     JugadorIsometrico jugador;
     CinturonHerramientas cinturon;
 
-    void Awake() => Inicializar();
+    void Awake()
+    {
+        Inicializar();
+        // Aliados (Q): se agregan solos para no tener que tocar la escena.
+        if (GetComponent<AliadosPartida>() == null) gameObject.AddComponent<AliadosPartida>();
+    }
 
     // Público para poder inicializarlo fuera de Play (pruebas).
     public void Inicializar()
@@ -344,6 +352,30 @@ public class PartidaManager : MonoBehaviour
     {
         if (jugador != null) jugador.enabled = si;
         if (cinturon != null) cinturon.enabled = si;
+    }
+
+    // =============================== Aliados ===============================
+
+    // Gasta primero lo ganado hoy y luego lo guardado de días anteriores.
+    public void GastarDignidad(int costo)
+    {
+        int deHoy = Mathf.Min(costo, Mathf.Max(0, Stats.dignidad));
+        Stats.dignidad -= deHoy;
+        if (costo > deHoy) Semana.Dignidad -= costo - deHoy;
+        EstadisticasCambiadas?.Invoke();
+    }
+
+    // El vigilante calma el Escándalo.
+    public void ConsumirEscandalo()
+    {
+        Escandalo = 0f;
+        EstadisticasCambiadas?.Invoke();
+    }
+
+    // Con el menú de aliados abierto, 1–4 no cambian de herramienta.
+    public void BloquearHerramientas(bool bloquear)
+    {
+        if (cinturon != null && Estado == EstadoPartida.Jugando) cinturon.enabled = !bloquear;
     }
 
     void Depuracion(Keyboard kb)
