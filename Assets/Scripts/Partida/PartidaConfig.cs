@@ -73,7 +73,7 @@ public class PartidaConfig : ScriptableObject
                 "El viernes se te colaron veinticinco.\nTe serviste a las 12:33 y llegaste tarde al parcial de la 1:00.",
                 "Un estudiante de Sistemas se mete delante de ti mirando el celular.\n—¡Oiga, la fila es atrás!\nSe va avergonzado.",
                 "La fila aplaude. La del #41 te dice:\n—Yo te cuido la maleta. Tú cuídanos la fila.",
-                "Tienes una botella de agua, el megáfono que te prestó tu amigo de la emisora y dos horas.\nSírvete antes de las 12:30.",
+                "Tienes una bolsa de globos de agua, buena garganta para gritar y dos horas.\nSírvete antes de las 12:30.",
             },
             cierre = "La fila ya habla de ti. Mañana: dicen que los de Administración están vendiendo puestos.",
         },
