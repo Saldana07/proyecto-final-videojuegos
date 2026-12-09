@@ -57,7 +57,13 @@ El sonido ambiente de la plazoleta (`Assets/Audio/Ambiente.wav`) **no es de auto
 - **Licencia:** [Pixabay Content License](https://pixabay.com/service/license-summary/) (uso libre, también en juegos).
 - **Cambios:** se pasó a mono, se recortó a un loop de 22,8 s con un fundido de 2 s entre el final y el principio, y se niveló el volumen.
 
-El resto de los sonidos de `Assets/Audio` son sintetizados por el equipo.
+La música de la partida (`Assets/Resources/Audio/MusicaPartida.ogg`) tampoco es propia:
+
+- **Obra:** *Scheming Weasel (faster version)*, de **Kevin MacLeod** ([incompetech.com](https://incompetech.com)).
+- **Licencia:** [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Hay que mantener este crédito.
+- **Cambios:** se recortó a un loop exacto de 68,6 s (192 tiempos) con un cruce de 30 ms en la unión y se niveló el pico; en el juego se acelera y se filtra según el reloj.
+
+El resto de los sonidos de `Assets/Audio` son sintetizados por el equipo, y el tic-tac final se genera en el código.
 
 ## Requisitos
 
@@ -248,6 +254,7 @@ Implementa la parte de Héctor del reparto del GDD (sección 14.3): el GameManag
 | `Scripts/Partida/UIFabrica.cs` | Arma la interfaz en código (uGUI), sin prefabs que choquen en Git. Estilo tipo Fortnite: fuente Anton con contorno, paneles azules redondeados e inclinados (`Sesgo`), barras segmentadas, botones con relieve que crecen con el mouse, fondo de menú azul → morado e íconos dibujados en código |
 | `Scripts/Partida/AudioPartida.cs` | Sonidos en 2D: agua, megáfono, relleno, sin munición, expulsado, falso positivo, colado y timbre (el silbato, la cámara y los conos traen su sonido en su `HerramientaData`) |
 | `Scripts/Partida/AmbientePartida.cs` | Ambiente de la plazoleta en loop: sube con el avance de la partida, baja en la pausa y se apaga con el timbre |
+| `Scripts/Partida/MusicaPartida.cs` | Música en loop que sube la tensión hacia el timbre: se acelera de a poco (más fuerte en el último cuarto y si ya vas tarde), el filtro se abre al empezar, tic-tac en los últimos 30 s, apagada en la pausa y frenada como un casete al terminar. Se agrega sola |
 | `Scripts/Partida/EstiloVisual.cs` | Estilo visual tipo Fortnite (PBR estilizado): sol cálido, cielo azul, posproceso (ACES, saturación, bloom, sombras frías) y el shader de personajes |
 | `Resources/Estilo/PersonajeEstilizado.shader` | Shader de todos los personajes (protagonista, estudiantes, aliados, globo): colores vivos, luz suave, sombra cálida para que bajo el techo se vea el color real de la ropa y contorno iluminado (rim light). Sus valores por defecto son el look del juego: se retoca solo ahí |
 | `Scripts/Partida/ModeloJugador.cs` | Modelo 3D del protagonista (24 mil triángulos) en lugar de la cápsula. Usa el modelo con esqueleto de Mixamo (`Resources/Jugador/Mixamo`); si no está, el modelo quieto que se balancea al caminar |
