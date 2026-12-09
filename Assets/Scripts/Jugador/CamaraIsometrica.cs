@@ -96,12 +96,18 @@ public class CamaraIsometrica : MonoBehaviour
 
     // Juice (GDD 8): sacudida corta cuando una herramienta alcanza a alguien.
     static float sacudidaHasta, sacudidaFuerza, sacudidaDuracion;
+
+    // Héctor: con "Enter Play Mode" sin recarga de dominio los static sobreviven entre partidas y
+    // Time.time vuelve a 0: la sacudida vieja duraba cientos de segundos con fuerza gigante
+    // (la cámara se volvía loca). Se reinician al entrar a Play.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ReiniciarEstatico() { sacudidaHasta = 0f; sacudidaFuerza = 0f; sacudidaDuracion = 0f; }
     Vector3 posSuave;
     bool hayPosSuave;
 
     public static void Sacudir(float fuerza, float duracion)
     {
-        if (Time.time < sacudidaHasta && fuerza < sacudidaFuerza) return;
+        if (Time.time < sacudidaHasta && sacudidaHasta - Time.time <= sacudidaDuracion && fuerza < sacudidaFuerza) return;
         sacudidaFuerza = fuerza;
         sacudidaDuracion = duracion;
         sacudidaHasta = Time.time + duracion;
@@ -118,7 +124,7 @@ public class CamaraIsometrica : MonoBehaviour
         Vector3 sacudida = Vector3.zero;
         if (Time.time < sacudidaHasta)
         {
-            float k = (sacudidaHasta - Time.time) / Mathf.Max(0.01f, sacudidaDuracion);
+            float k = Mathf.Clamp01((sacudidaHasta - Time.time) / Mathf.Max(0.01f, sacudidaDuracion));
             Vector2 r = Random.insideUnitCircle * sacudidaFuerza * k;
             sacudida = rot * new Vector3(r.x, r.y, 0f);
         }

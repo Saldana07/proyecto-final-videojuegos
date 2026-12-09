@@ -19,9 +19,12 @@ public class JugadorIsometrico : MonoBehaviour, IApuntadorJugador
     public Vector3 OrigenHerramientas => transform.position + Vector3.up * config.alturaManos;
     public bool PuedeUsarHerramientas => true;
     public Vector3 Velocidad => velPlano;
+    // Falso con las manos libres (sin herramienta en la mano).
+    public bool Apuntando => cinturon == null || cinturon.Actual != null;
 
     CharacterController cc;
     EntradaJugador entrada;
+    CinturonHerramientas cinturon;
     Vector3 velPlano;
     float velY;
 
@@ -29,6 +32,7 @@ public class JugadorIsometrico : MonoBehaviour, IApuntadorJugador
     {
         cc = GetComponent<CharacterController>();
         entrada = GetComponent<EntradaJugador>();
+        cinturon = GetComponent<CinturonHerramientas>();
         if (config == null) config = ScriptableObject.CreateInstance<JugadorConfig>();
         if (camara == null) camara = Camera.main;
         DireccionApuntado = transform.forward;
@@ -59,7 +63,11 @@ public class JugadorIsometrico : MonoBehaviour, IApuntadorJugador
         dir.y = 0f;
         if (dir.sqrMagnitude > 0.04f) DireccionApuntado = dir.normalized;
 
-        if (marcadorApuntado != null) marcadorApuntado.position = PuntoApuntado + Vector3.up * 0.03f;
+        if (marcadorApuntado != null)
+        {
+            marcadorApuntado.position = PuntoApuntado + Vector3.up * 0.03f;
+            if (marcadorApuntado.gameObject.activeSelf != Apuntando) marcadorApuntado.gameObject.SetActive(Apuntando);
+        }
     }
 
     void Mover()
@@ -82,7 +90,10 @@ public class JugadorIsometrico : MonoBehaviour, IApuntadorJugador
         velY += config.gravedad * dt;
         cc.Move((velPlano + Vector3.up * velY) * dt);
 
-        Quaternion objetivo = Quaternion.LookRotation(DireccionApuntado, Vector3.up);
+        // Con herramienta mira al cursor; con las manos libres mira hacia donde camina.
+        Vector3 mirar = DireccionApuntado;
+        if (!Apuntando) mirar = velPlano.sqrMagnitude > 0.05f ? velPlano.normalized : transform.forward;
+        Quaternion objetivo = Quaternion.LookRotation(mirar, Vector3.up);
         transform.rotation = Quaternion.RotateTowards(transform.rotation, objetivo, config.velocidadGiro * dt);
     }
 }

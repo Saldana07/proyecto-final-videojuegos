@@ -45,3 +45,7 @@ desktop.ini
 
 # Archivo temporal del analisis del modelo
 univalle_analisis.txt
+
+# Archivos de trabajo locales (no se suben)
+/ParaMixamo/
+/Claude outputs/

@@ -6,6 +6,9 @@ using UnityEngine.EventSystems;
 // Las herramientas que lleva el protagonista en la partida (máximo 3, GDD 8).
 // Teclas 1–5 eligen la ranura, la rueda del mouse pasa a la siguiente/anterior
 // y el clic izquierdo usa la herramienta actual hacia donde apunta el IApuntadorJugador.
+// Manos libres (Indice = -1): se empieza así; la misma tecla otra vez guarda la herramienta
+// y la rueda también pasa por "nada". Sin herramienta el clic no hace nada y el jugador
+// mira hacia donde camina en vez de al cursor.
 // El clic derecho pone conos (si están en el cinturón) sin cambiar de ranura.
 // Corre antes que el movimiento del jugador: así el clic que empieza la partida no dispara.
 [DefaultExecutionOrder(-50)]
@@ -39,12 +42,16 @@ public class CinturonHerramientas : MonoBehaviour
         // Puede traer más de 3: SeleccionHerramientas deja solo las elegidas al empezar (Equipar).
     }
 
-    void Start() => Seleccionar(0);
+    void Start() => Cambiada?.Invoke(Indice, Actual);   // empieza con las manos libres
 
     void Update()
     {
         for (int i = 0; i < entrada.Ranuras.Length; i++)
-            if (entrada.Ranuras[i].WasPressedThisFrame()) Seleccionar(i);
+            if (entrada.Ranuras[i].WasPressedThisFrame())
+            {
+                if (i == Indice) Guardar();   // la misma tecla otra vez: manos libres
+                else Seleccionar(i);
+            }
 
         float rueda = entrada.Rueda.ReadValue<float>();
         if (rueda > 0.01f) Ciclar(-1);
@@ -72,11 +79,22 @@ public class CinturonHerramientas : MonoBehaviour
         Cambiada?.Invoke(Indice, Actual);
     }
 
+    // Guarda la herramienta: manos libres.
+    public void Guardar()
+    {
+        if (Indice == -1) return;
+        Indice = -1;
+        Cambiada?.Invoke(Indice, null);
+    }
+
+    // La rueda recorre "manos libres" y las ranuras: -1, 0, 1, 2, -1...
     public void Ciclar(int paso)
     {
         if (herramientas.Count == 0) return;
-        int n = herramientas.Count;
-        Seleccionar(((Indice + paso) % n + n) % n);
+        int n = herramientas.Count + 1;
+        int siguiente = ((Indice + 1 + paso) % n + n) % n - 1;
+        if (siguiente < 0) Guardar();
+        else Seleccionar(siguiente);
     }
 
     // Antes de la partida: reemplaza las herramientas (selección de 3 del GDD 8).
@@ -86,7 +104,7 @@ public class CinturonHerramientas : MonoBehaviour
         foreach (var h in nuevas)
             if (h != null && herramientas.Count < MaximoPorPartida) herramientas.Add(h);
         Indice = -1;
-        Seleccionar(0);
+        Cambiada?.Invoke(Indice, null);   // la partida empieza con las manos libres
     }
 
     public Herramienta Buscar(TipoHerramienta tipo) => herramientas.Find(h => h != null && h.datos != null && h.Tipo == tipo);

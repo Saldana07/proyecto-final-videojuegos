@@ -817,7 +817,7 @@ GameObject:
   - component: {fileID: 673262513}
   - component: {fileID: 673262514}
   m_Layer: 0
-  m_Name: "Meg\xE1fono"
+  m_Name: Grito
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1652,7 +1652,7 @@ GameObject:
   - component: {fileID: 1666069955}
   - component: {fileID: 1666069956}
   m_Layer: 0
-  m_Name: Botella de agua
+  m_Name: Globos de agua
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

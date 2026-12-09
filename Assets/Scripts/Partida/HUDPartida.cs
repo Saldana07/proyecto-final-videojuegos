@@ -6,40 +6,48 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
-// HUD de la partida (GDD 12.2) y pantallas de inicio, pausa y resultados (GDD 10). Dueño: Héctor.
+// HUD de la partida (GDD 12.2) y pantallas de título, historia, preparación, pausa y resultados (GDD 10). Dueño: Héctor.
+// Flujo: TÍTULO (Jugar / Guía / Opciones) → HISTORIA del día → PREPARACIÓN (elegir herramientas, ¡A LA FILA!) → partida.
+// La guía (pestañas) y las opciones son menús emergentes en su propio canvas, encima de todo.
+// Estilo tipo Fortnite (UIFabrica): letra Anton con contorno, paneles azules inclinados, barras segmentadas.
 //  · Arriba al centro: reloj 10:00 → 12:00 y fase.        · Arriba a la izquierda: Paciencia y Escándalo.
-//  · Arriba a la derecha: frustrados, infiltrados, Dignidad. · Abajo: herramientas con recarga circular.
+//  · Arriba a la derecha: frustrados, infiltrados, Dignidad. · Abajo a la derecha: herramientas (como el inventario de Fortnite).
 //  · Sobre cada colado: barra de Vergüenza y de Intento.   · Bordes: flechas hacia colados fuera de vista.
+//  · Debajo de las estadísticas: menú de aliados (Q) y "!" sobre los colados que ve un Sapo.
 // Todo se arma en código para no depender de prefabs. Solo lee al PartidaManager y al CinturonHerramientas.
 public class HUDPartida : MonoBehaviour
 {
     public PartidaManager partida;
     public CinturonHerramientas cinturon;
     public MedidorRendimiento medidor;
+    public AliadosPartida aliados;
 
-    static readonly Color Panel = new Color(0.07f, 0.08f, 0.11f, 0.78f);
-    static readonly Color Tenue = new Color(1f, 1f, 1f, 0.7f);
-    static readonly Color Amarillo = new Color(1f, 0.85f, 0.1f);
-    static readonly Color Rojo = new Color(1f, 0.25f, 0.2f);
-    static readonly Color Verde = new Color(0.35f, 0.85f, 0.4f);
-    static readonly Color Morado = new Color(0.75f, 0.35f, 1f);
+    static readonly Color Panel = UIFabrica.AzulPanel;
+    static readonly Color Tenue = UIFabrica.TextoSecundario;
+    static readonly Color Amarillo = UIFabrica.Amarillo;
+    static readonly Color Rojo = UIFabrica.Rojo;
+    static readonly Color Verde = UIFabrica.Verde;
+    static readonly Color Morado = UIFabrica.Morado;
     static readonly Color Rosa = new Color(1f, 0.35f, 0.65f);
+    static readonly Color Gris = UIFabrica.TextoSecundario;   // texto apagado en rich text (sin alfa)
+    static readonly Color Pizarra = new Color(0.33f, 0.4f, 0.53f);  // botones neutros
 
-    RectTransform raiz;
+    RectTransform raiz, capaJuego, raizMenus;
     Camera cam;
 
     // Arriba
-    Text reloj, fase, txtAlmuerzo, txtPaciencia, txtEscandalo, txtStats;
+    Text reloj, fase, txtAlmuerzo, txtPaciencia, txtEscandalo, txtStats, txtStatsNum;
     Image barraPaciencia, barraEscandalo, barraDia, destelloPaciencia;
     float pacienciaMostrada = -1f;
 
     // Herramientas
-    class Ranura { public Herramienta h; public RectTransform rt; public Image fondo, acento, recarga; public Text nombre, estado; }
+    class Ranura { public Herramienta h; public RectTransform rt; public Image fondo, recarga, icono; public Text nombre, estado; public bool activa; }
     readonly List<Ranura> ranuras = new List<Ranura>();
     RectTransform barraHerramientas;
+    Text txtManos, txtActual;
 
     // Sobre los colados
-    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; }
+    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; public GameObject evidencia, sapo; }
     readonly List<Marca> marcas = new List<Marca>();
     readonly List<RectTransform> flechas = new List<RectTransform>();
     readonly List<Estudiante> colados = new List<Estudiante>();
@@ -52,10 +60,28 @@ public class HUDPartida : MonoBehaviour
     float bannerVida;
 
     // Pantallas
-    GameObject panelIntro, panelPausa, panelFin, panelHistoria;
-    Text historiaTexto, historiaPaso;
-    Text finTitulo, finRango, finEfectividad, finCuerpo, finAlmuerzo;
+    GameObject panelTitulo, panelIntro, panelPausa, panelFin, panelHistoria;
+    Text historiaTexto, historiaPaso, diaIntro, objetivoIntro;
+    // Menús emergentes
+    GameObject menuGuia, menuOpciones;
+    Text textoGuia, txtVolumen, txtPantalla, txtVerFps;
+    Image barraVolumen, fundido;
+    readonly Button[] pestanas = new Button[3];
+    int pestana;
+    float fundidoAlfa;
+    const string ClaveVolumen = "opciones_volumen";
+    int diaReglas = -1;
+    Text finTitulo, finRango, finEfectividad, finCuerpo, finAlmuerzo, finHistoria;
     Text txtFps;
+    // Aliados
+    RectTransform panelAliados;
+    GameObject aliadosAbierto, aliadosCerrado;
+    Text txtAliadosCerrado, txtAliadosDignidad;
+    readonly Text[] aliNombre = new Text[4], aliCosto = new Text[4], aliDetalle = new Text[4];
+    readonly Image[] aliTecla = new Image[4];
+    static readonly TipoAliado[] OrdenAliados = { TipoAliado.Sapo, TipoAliado.Vendedor, TipoAliado.Chismoso, TipoAliado.Vigilante };
+    static readonly string[] QueHaceAliado = { "Marca a los colados cerca", "Tapa el paso 15 s", "+50 % de Vergüenza cerca", "Saca a los que se meten" };
+    const float AltoAliadosAbierto = 352f, AltoAliadosCerrado = 50f;
     bool verFps;
     readonly StringBuilder sb = new StringBuilder(256);
 
@@ -64,30 +90,36 @@ public class HUDPartida : MonoBehaviour
         if (partida == null) partida = FindAnyObjectByType<PartidaManager>();
         if (cinturon == null) cinturon = FindAnyObjectByType<CinturonHerramientas>();
         if (medidor == null) medidor = FindAnyObjectByType<MedidorRendimiento>();
+        if (aliados == null) aliados = FindAnyObjectByType<AliadosPartida>();
         AsegurarEventSystem();
+        AudioListener.volume = PlayerPrefs.GetFloat(ClaveVolumen, 1f);
         Construir();
     }
 
     void OnEnable()
     {
         Estudiante.OnCambioEstado += AlCambioEstado;
+        Estudiante.OnResistio += AlResistir;
         if (partida != null)
         {
             partida.EstadoCambiado += AlEstado;
             partida.HistoriaCambiada += AlCambiarHistoria;
             partida.Evento += AlEvento;
         }
+        if (aliados != null) aliados.Aviso += AlAvisoAliado;
     }
 
     void OnDisable()
     {
         Estudiante.OnCambioEstado -= AlCambioEstado;
+        Estudiante.OnResistio -= AlResistir;
         if (partida != null)
         {
             partida.EstadoCambiado -= AlEstado;
             partida.HistoriaCambiada -= AlCambiarHistoria;
             partida.Evento -= AlEvento;
         }
+        if (aliados != null) aliados.Aviso -= AlAvisoAliado;
     }
 
     void Start() => AlEstado(partida != null ? partida.Estado : EstadoPartida.Jugando);
@@ -116,132 +148,213 @@ public class HUDPartida : MonoBehaviour
 
         // Lo que sigue a los colados va debajo de todo lo demás.
         capaMundo = UIFabrica.Estirar(UIFabrica.Nodo("Sobre los colados", raiz, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero));
+        // El HUD del juego (reloj, barras, estadísticas, herramientas) solo se ve jugando o en la pausa.
+        capaJuego = UIFabrica.Estirar(UIFabrica.Nodo("HUD del juego", raiz, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero));
+
+        // Menús emergentes y fundido: canvas propio por encima de la selección de Carlos (20).
+        var menusGo = new GameObject("Menús emergentes (Héctor)", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        menusGo.transform.SetParent(transform, false);
+        var cm = menusGo.GetComponent<Canvas>();
+        cm.renderMode = RenderMode.ScreenSpaceOverlay;
+        cm.sortingOrder = 30;
+        var em = menusGo.GetComponent<CanvasScaler>();
+        em.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        em.referenceResolution = new Vector2(1920f, 1080f);
+        em.matchWidthOrHeight = 0.5f;
+        raizMenus = (RectTransform)menusGo.transform;
 
         ConstruirReloj();
         ConstruirBarras();
         ConstruirStats();
-        barraHerramientas = UIFabrica.Nodo("Herramientas", raiz, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(600f, 120f));
+        ConstruirAliados();
+        barraHerramientas = UIFabrica.Nodo("Herramientas", capaJuego, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 28f), new Vector2(420f, 128f));
+        // Encima del inventario: el nombre de lo que tienes en la mano (o "manos libres").
+        txtActual = UIFabrica.Titulo(UIFabrica.Nodo("En la mano", barraHerramientas, new Vector2(1f, 1f), new Vector2(1f, 0f), new Vector2(0f, 34f), new Vector2(600f, 44f)),
+            "", 34, Color.white, TextAnchor.LowerRight);
+        txtManos = UIFabrica.Texto(UIFabrica.Nodo("Manos libres", barraHerramientas, new Vector2(1f, 1f), new Vector2(1f, 0f), new Vector2(0f, 6f), new Vector2(600f, 28f)),
+            "", 20, TextAnchor.LowerRight, Tenue);
 
-        var b = UIFabrica.Nodo("Banner", raiz, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 220f), new Vector2(1400f, 120f));
-        banner = UIFabrica.Texto(b, "", 64, TextAnchor.MiddleCenter, Amarillo, FontStyle.Bold);
-        banner.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+        var b = UIFabrica.Nodo("Banner", raiz, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 220f), new Vector2(1500f, 130f));
+        banner = UIFabrica.Titulo(b, "", 76, Amarillo);
 
-        var f = UIFabrica.Nodo("FPS", raiz, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-16f, 12f), new Vector2(520f, 120f));
-        txtFps = UIFabrica.Texto(f, "", 22, TextAnchor.LowerRight, Color.white);
+        var f = UIFabrica.Nodo("FPS", raiz, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 16f), new Vector2(520f, 120f));
+        txtFps = UIFabrica.Texto(f, "", 22, TextAnchor.LowerLeft, Color.white);
         txtFps.gameObject.SetActive(false);
 
+        ConstruirTitulo();
         ConstruirIntro();
         ConstruirHistoria();
         ConstruirPausa();
         ConstruirFin();
+        ConstruirGuia();
+        ConstruirOpciones();
+        fundido = UIFabrica.Imagen(UIFabrica.Estirar(UIFabrica.Nodo("Fundido", raizMenus, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)), new Color(0.02f, 0.03f, 0.07f, 0f));
+        fundido.gameObject.SetActive(false);
     }
 
     void ConstruirReloj()
     {
-        var p = UIFabrica.Nodo("Reloj", raiz, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(360f, 148f));
-        UIFabrica.Imagen(p, Panel);
-        reloj = UIFabrica.Texto(UIFabrica.Nodo("Hora", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(360f, 64f)),
-            "10:00 a. m.", 52, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-        fase = UIFabrica.Texto(UIFabrica.Nodo("Fase", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -68f), new Vector2(360f, 30f)),
+        var p = UIFabrica.Nodo("Reloj", capaJuego, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(380f, 150f));
+        UIFabrica.CajaEstilo(p, UIFabrica.Caja.Panel, true);
+        UIFabrica.Icono(UIFabrica.Nodo("Ícono", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -16f), new Vector2(44f, 44f)), UIFabrica.Reloj, Amarillo);
+        reloj = UIFabrica.Titulo(UIFabrica.Nodo("Hora", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(18f, -4f), new Vector2(320f, 70f)),
+            "10:00 a. m.", 56, Color.white);
+        fase = UIFabrica.Texto(UIFabrica.Nodo("Fase", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -72f), new Vector2(360f, 30f)),
             "", 24, TextAnchor.MiddleCenter, Amarillo);
         // El porqué de la partida (GDD 2.1): a qué hora te servirías con los colados de ahora.
-        txtAlmuerzo = UIFabrica.Texto(UIFabrica.Nodo("Almuerzo", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -98f), new Vector2(360f, 28f)),
+        txtAlmuerzo = UIFabrica.Texto(UIFabrica.Nodo("Almuerzo", p, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(360f, 28f)),
             "", 22, TextAnchor.MiddleCenter, Color.white);
-        var fondo = UIFabrica.Nodo("Día", p, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(320f, 8f));
-        UIFabrica.Imagen(fondo, new Color(1f, 1f, 1f, 0.15f));
-        barraDia = UIFabrica.Barra(UIFabrica.Estirar(UIFabrica.Nodo("Avance", fondo, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)), Amarillo);
+        var fondo = UIFabrica.Nodo("Día", p, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(320f, 10f));
+        barraDia = UIFabrica.BarraSegmentada(fondo, Amarillo, 8);
     }
 
+    // Arriba a la izquierda, como la vida y el escudo de Fortnite: ícono, número grande y barra segmentada.
     void ConstruirBarras()
     {
-        var p = UIFabrica.Nodo("Barras", raiz, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(420f, 132f));
-        UIFabrica.Imagen(p, Panel);
-        txtPaciencia = UIFabrica.Texto(UIFabrica.Nodo("Paciencia", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -8f), new Vector2(390f, 30f)),
-            "Paciencia de la fila", 22, TextAnchor.MiddleLeft, Color.white);
-        var f1 = UIFabrica.Nodo("Fondo paciencia", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -40f), new Vector2(388f, 22f));
-        UIFabrica.Imagen(f1, new Color(1f, 1f, 1f, 0.12f));
-        barraPaciencia = UIFabrica.Barra(UIFabrica.Estirar(UIFabrica.Nodo("Paciencia", f1, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)), Verde);
+        var p = UIFabrica.Nodo("Barras", capaJuego, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -22f), new Vector2(460f, 150f));
+        UIFabrica.CajaEstilo(p, UIFabrica.Caja.Panel, true);
+
+        UIFabrica.Icono(UIFabrica.Nodo("Ícono paciencia", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -14f), new Vector2(46f, 46f)), UIFabrica.Corazon, Verde);
+        txtPaciencia = UIFabrica.Texto(UIFabrica.Nodo("Paciencia", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(74f, -8f), new Vector2(370f, 30f)),
+            "PACIENCIA DE LA FILA", 22, TextAnchor.MiddleLeft, Color.white);
+        var f1 = UIFabrica.Nodo("Fondo paciencia", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(74f, -40f), new Vector2(366f, 24f));
+        barraPaciencia = UIFabrica.BarraSegmentada(f1, Verde, 10);
         destelloPaciencia = UIFabrica.Imagen(UIFabrica.Estirar(UIFabrica.Nodo("Destello", f1, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), -3f), new Color(1f, 0.2f, 0.2f, 0f));
 
-        txtEscandalo = UIFabrica.Texto(UIFabrica.Nodo("Escándalo", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -70f), new Vector2(390f, 30f)),
-            "Escándalo", 22, TextAnchor.MiddleLeft, Color.white);
-        var f2 = UIFabrica.Nodo("Fondo escándalo", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -102f), new Vector2(388f, 14f));
-        UIFabrica.Imagen(f2, new Color(1f, 1f, 1f, 0.12f));
-        barraEscandalo = UIFabrica.Barra(UIFabrica.Estirar(UIFabrica.Nodo("Escándalo", f2, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)), Morado);
+        UIFabrica.Icono(UIFabrica.Nodo("Ícono escándalo", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -84f), new Vector2(46f, 46f)), UIFabrica.Alerta, Morado);
+        UIFabrica.Texto(UIFabrica.Nodo("!", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -90f), new Vector2(46f, 40f)),
+            "!", 26, TextAnchor.MiddleCenter, UIFabrica.Contorno, FontStyle.Bold, false);
+        txtEscandalo = UIFabrica.Texto(UIFabrica.Nodo("Escándalo", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(74f, -78f), new Vector2(370f, 30f)),
+            "ESCÁNDALO", 22, TextAnchor.MiddleLeft, Color.white);
+        var f2 = UIFabrica.Nodo("Fondo escándalo", p, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(74f, -110f), new Vector2(366f, 18f));
+        barraEscandalo = UIFabrica.BarraSegmentada(f2, Morado, 10);
     }
 
+    // Etiquetas a la izquierda y números en una columna fija a la derecha.
     void ConstruirStats()
     {
-        var p = UIFabrica.Nodo("Estadísticas", raiz, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -16f), new Vector2(330f, 132f));
-        UIFabrica.Imagen(p, Panel);
-        txtStats = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 14f),
-            "", 24, TextAnchor.MiddleLeft, Color.white);
-        txtStats.lineSpacing = 1.1f;
+        var p = UIFabrica.Nodo("Estadísticas", capaJuego, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -22f), new Vector2(330f, 136f));
+        UIFabrica.CajaEstilo(p, UIFabrica.Caja.Panel, true);
+        txtStats = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Etiquetas", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 18f),
+            "FRUSTRADOS\nCOLADOS\nDIGNIDAD", 24, TextAnchor.MiddleLeft, Tenue);
+        txtStats.lineSpacing = 1.25f;
+        txtStatsNum = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Números", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 18f),
+            "", 30, TextAnchor.MiddleRight, Color.white);
+        txtStatsNum.lineSpacing = 1f;
     }
 
-    GameObject Pantalla(string nombre, float alfa)
+    // Debajo de las estadísticas: cerrado es una pista ("Q · Aliados"), abierto es la lista.
+    // Debajo de las estadísticas. Cerrado: "Q  ALIADOS" y los que siguen activos. Abierto: una fila por
+    // aliado con su tecla, nombre, costo a la derecha y debajo qué hace (o por qué no se puede).
+    void ConstruirAliados()
     {
-        var rt = UIFabrica.Estirar(UIFabrica.Nodo(nombre, raiz, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero));
-        var img = UIFabrica.Imagen(rt, new Color(0.03f, 0.04f, 0.06f, alfa));
+        panelAliados = UIFabrica.Nodo("Aliados", capaJuego, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -172f), new Vector2(360f, AltoAliadosCerrado));
+        UIFabrica.CajaEstilo(panelAliados, UIFabrica.Caja.Panel);
+
+        aliadosCerrado = UIFabrica.Estirar(UIFabrica.Nodo("Cerrado", panelAliados, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)).gameObject;
+        txtAliadosCerrado = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", aliadosCerrado.transform, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 14f),
+            "", 24, TextAnchor.MiddleLeft, Color.white);
+        txtAliadosCerrado.horizontalOverflow = HorizontalWrapMode.Overflow;
+
+        var abierto = UIFabrica.Estirar(UIFabrica.Nodo("Abierto", panelAliados, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero));
+        aliadosAbierto = abierto.gameObject;
+        UIFabrica.Texto(UIFabrica.Nodo("Título", abierto, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(170f, 36f)),
+            "ALIADOS", 30, TextAnchor.MiddleLeft, Amarillo);
+        txtAliadosDignidad = UIFabrica.Texto(UIFabrica.Nodo("Dignidad", abierto, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -10f), new Vector2(180f, 36f)),
+            "", 24, TextAnchor.MiddleRight, Color.white);
+        for (int i = 0; i < 4; i++)
+        {
+            float y = -56f - i * 66f;
+            var fila = UIFabrica.Nodo("Fila " + (i + 1), abierto, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, y), new Vector2(336f, 60f));
+            var tecla = UIFabrica.Nodo("Tecla", fila, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -2f), new Vector2(34f, 34f));
+            aliTecla[i] = UIFabrica.PanelEstilo(tecla, new Color(0.04f, 0.06f, 0.11f, 0.95f));
+            UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Número", tecla, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)),
+                (i + 1).ToString(), 24, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold, false);
+            aliNombre[i] = UIFabrica.Texto(UIFabrica.Nodo("Nombre", fila, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(46f, 0f), new Vector2(220f, 36f)),
+                AliadosPartida.Nombre(OrdenAliados[i]).ToUpperInvariant(), 26, TextAnchor.MiddleLeft, Color.white);
+            aliNombre[i].horizontalOverflow = HorizontalWrapMode.Overflow;
+            aliCosto[i] = UIFabrica.Texto(UIFabrica.Nodo("Costo", fila, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(70f, 36f)),
+                "", 28, TextAnchor.MiddleRight, Amarillo);
+            aliDetalle[i] = UIFabrica.Texto(UIFabrica.Nodo("Detalle", fila, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(46f, -34f), new Vector2(290f, 26f)),
+                "", 20, TextAnchor.MiddleLeft, Tenue);
+            aliDetalle[i].horizontalOverflow = HorizontalWrapMode.Overflow;
+        }
+        UIFabrica.Texto(UIFabrica.Nodo("Cerrar", abierto, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 10f), new Vector2(320f, 28f)),
+            "Q  CERRAR", 22, TextAnchor.MiddleCenter, Tenue);
+        aliadosAbierto.SetActive(false);
+        panelAliados.gameObject.SetActive(false);
+    }
+
+    // Pantalla completa. Los menús llevan el degradado azul → morado; la historia, un velo oscuro.
+    GameObject Pantalla(string nombre, float alfa, bool menu = true, RectTransform padre = null)
+    {
+        var rt = UIFabrica.Estirar(UIFabrica.Nodo(nombre, padre != null ? padre : raiz, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero));
+        var img = menu ? UIFabrica.Imagen(rt, new Color(1f, 1f, 1f, alfa), UIFabrica.FondoMenu)
+                       : UIFabrica.Imagen(rt, new Color(0.03f, 0.04f, 0.1f, alfa));
         img.raycastTarget = true;   // mientras se ve, bloquea el clic del juego
         rt.gameObject.SetActive(false);
         return rt.gameObject;
     }
 
+    // Pantalla de título: limpia, solo el logo y tres botones.
+    void ConstruirTitulo()
+    {
+        panelTitulo = Pantalla("Título", 0.9f);
+        var t = panelTitulo.transform;
+        UIFabrica.Titulo(UIFabrica.Nodo("Logo", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 230f), new Vector2(1600f, 180f)),
+            "¡NO TE ME COLÉS!", 150, Amarillo);
+        UIFabrica.Texto(UIFabrica.Nodo("Lema", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(1400f, 44f)),
+            "LA FILA DEL ALMUERZO ES UN CAMPO DE BATALLA", 30, TextAnchor.MiddleCenter, Tenue);
+        UIFabrica.Boton(t, "Jugar", new Vector2(0f, -10f), new Vector2(480f, 96f), Amarillo, () => partida.SalirTitulo());
+        UIFabrica.Boton(t, "Guía / Facultades", new Vector2(0f, -126f), new Vector2(480f, 76f), UIFabrica.AzulClaro, () => AbrirGuia(0));
+        UIFabrica.Boton(t, "Opciones", new Vector2(0f, -220f), new Vector2(480f, 76f), Pizarra, AbrirOpciones);
+        UIFabrica.Texto(UIFabrica.Nodo("Pie", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1400f, 30f)),
+            "Universidad del Valle · Enter para jugar", 20, TextAnchor.MiddleCenter, Tenue);
+    }
+
+    // Preparación del día: aquí se eligen las herramientas (tarjetas de Carlos, encima) y se sale a la fila.
     void ConstruirIntro()
     {
-        panelIntro = Pantalla("Pantalla de inicio", 0.82f);
+        panelIntro = Pantalla("Preparación", 0.9f);
         var t = panelIntro.transform;
-        UIFabrica.Texto(UIFabrica.Nodo("Título", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(1400f, 120f)),
-            "¡No te me colés!", 96, TextAnchor.MiddleCenter, Amarillo, FontStyle.Bold);
-        UIFabrica.Texto(UIFabrica.Nodo("Subtítulo", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -195f), new Vector2(1400f, 50f)),
-            "De 10:00 a 12:00 la fila del restaurante es un campo de batalla. Que se cuele la menor cantidad de gente.",
-            28, TextAnchor.MiddleCenter, Tenue);
+        UIFabrica.Titulo(UIFabrica.Nodo("Título", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(1200f, 90f)),
+            "PREPARA TU DÍA", 72, Color.white);
+        var placa = UIFabrica.Nodo("Placa del día", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(320f, 56f));
+        UIFabrica.CajaEstilo(placa, UIFabrica.Caja.Primario, true);
+        diaIntro = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Día", placa, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)),
+            "", 32, TextAnchor.MiddleCenter, new Color(0.17f, 0.09f, 0.04f), FontStyle.Bold, false);
+        UIFabrica.Inclinar(diaIntro.gameObject);
+        objetivoIntro = UIFabrica.Texto(UIFabrica.Nodo("Objetivo", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -212f), new Vector2(1500f, 40f)),
+            "", 26, TextAnchor.MiddleCenter, Tenue);
 
-        sb.Clear();
-        var cfg = partida != null ? partida.Cfg : null;
-        if (cfg != null)
-            sb.Append("<b>Tu objetivo</b>\nServirte antes de las ").Append(Puntaje.Hora(cfg.minutoLimiteParcial))
-              .Append(" para llegar comido al parcial de la 1:00. Cada colado que se mete delante de ti te retrasa ")
-              .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s.\n\n");
-        sb.Append("<b>La regla de oro</b>\n");
-        sb.Append("Un colado solo es vulnerable mientras se mete: anillo <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">amarillo</color> (se acerca) o ");
-        sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Cuando ya quedó adentro, es intocable.\n\n");
-        sb.Append("<b>Cada facultad tiene su señal y su herramienta</b>\n");
-        var spawner = partida != null ? partida.spawner : null;
-        if (spawner != null && spawner.facultades != null)
-            foreach (var fac in spawner.facultades)
-            {
-                if (fac == null) continue;
-                sb.Append("• <color=#").Append(UIFabrica.Hex(fac.colorAcento)).Append("><b>").Append(fac.nombre).Append("</b></color>: ")
-                  .Append(fac.tell).Append(". Lo saca: <b>").Append(NombreHerramienta(fac.counter)).Append("</b>")
-                  .Append(" (no le hace nada: ").Append(NombreHerramienta(fac.resistencia)).Append(")\n");
-            }
-        sb.Append("• <b>Inocentes</b>: no tienen anillo. Si los atacas, la fila pierde la paciencia y te saca a ti.\n\n");
-        sb.Append("<b>Controles</b>   WASD moverse · Mouse apuntar · Clic usar · 1–3 herramientas elegidas · Clic derecho conos · Esc pausa · F3 FPS");
-        UIFabrica.Texto(UIFabrica.Nodo("Reglas", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(1300f, 480f)),
-            sb.ToString(), 28, TextAnchor.MiddleLeft, Color.white);
-
-        var empezar = UIFabrica.Texto(UIFabrica.Nodo("Empezar", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 190f), new Vector2(1400f, 60f)),
-            "Clic o Enter para empezar", 40, TextAnchor.MiddleCenter, Amarillo, FontStyle.Bold);
-        empezar.gameObject.AddComponent<Parpadeo>();
+        var fila = UIFabrica.Boton(t, "¡A la fila!", Vector2.zero, new Vector2(460f, 92f), Amarillo, () => partida.Empezar());
+        var rf = (RectTransform)fila.transform;
+        rf.anchorMin = rf.anchorMax = new Vector2(0.5f, 0f);
+        rf.anchoredPosition = new Vector2(0f, 120f);
+        var guia = UIFabrica.Boton(t, "Guía", Vector2.zero, new Vector2(220f, 60f), UIFabrica.AzulClaro, () => AbrirGuia(1));
+        var rg = (RectTransform)guia.transform;
+        rg.anchorMin = rg.anchorMax = new Vector2(0f, 0f);
+        rg.anchoredPosition = new Vector2(150f, 60f);
+        ArmarReglas();
     }
 
     // Escena de apertura: la escena se ve detrás y el texto va en un recuadro abajo.
     void ConstruirHistoria()
     {
-        panelHistoria = Pantalla("Historia", 0.35f);
+        panelHistoria = Pantalla("Historia", 0.35f, false);
         var t = panelHistoria.transform;
-        var caja = UIFabrica.Nodo("Recuadro", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1400f, 260f));
-        UIFabrica.Imagen(caja, new Color(0.05f, 0.06f, 0.09f, 0.92f));
-        UIFabrica.Imagen(UIFabrica.Nodo("Borde", caja, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1400f, 6f)), Amarillo);
-        historiaTexto = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", caja, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 40f),
-            "", 38, TextAnchor.MiddleLeft, Color.white);
-        historiaTexto.lineSpacing = 1.15f;
-        historiaPaso = UIFabrica.Texto(UIFabrica.Nodo("Paso", caja, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 12f), new Vector2(700f, 34f)),
-            "", 22, TextAnchor.LowerRight, Tenue);
-        var seguir = UIFabrica.Texto(UIFabrica.Nodo("Seguir", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(900f, 36f)),
-            "Clic o Enter para seguir  ·  Esc para saltar", 24, TextAnchor.MiddleCenter, Amarillo);
+        var caja = UIFabrica.Nodo("Recuadro", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1400f, 260f));
+        UIFabrica.CajaEstilo(caja, UIFabrica.Caja.Panel, true);
+        var franja = UIFabrica.Nodo("Borde", caja, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(1360f, 6f));
+        UIFabrica.Imagen(franja, Amarillo);
+        UIFabrica.Inclinar(franja.gameObject);
+        historiaTexto = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", caja, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 44f),
+            "", 36, TextAnchor.MiddleLeft, Color.white);
+        historiaTexto.lineSpacing = 1.05f;
+        historiaPaso = UIFabrica.Texto(UIFabrica.Nodo("Paso", caja, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 14f), new Vector2(700f, 30f)),
+            "", 22, TextAnchor.LowerRight, Amarillo);
+        var seguir = UIFabrica.Texto(UIFabrica.Nodo("Seguir", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(900f, 34f)),
+            "CLIC O ENTER PARA SEGUIR  ·  ESC PARA SALTAR", 24, TextAnchor.MiddleCenter, Amarillo);
         seguir.gameObject.AddComponent<Parpadeo>();
     }
 
@@ -249,53 +362,226 @@ public class HUDPartida : MonoBehaviour
     {
         if (partida == null) return;
         bool intro = partida.Estado == EstadoPartida.Intro;
+        panelTitulo.SetActive(intro && partida.EnTitulo);
         panelHistoria.SetActive(intro && partida.EnHistoria);
-        panelIntro.SetActive(intro && !partida.EnHistoria);
+        panelIntro.SetActive(intro && partida.EnPreparacion);
         if (partida.EnHistoria)
         {
             historiaTexto.text = partida.TextoHistoria;
-            historiaPaso.text = $"{partida.PasoHistoria + 1} / {partida.TotalHistoria}";
+            historiaPaso.text = $"{partida.NombreDia} · {partida.PasoHistoria + 1} / {partida.TotalHistoria}";
         }
+    }
+
+    // Textos de la guía (pestañas) y la línea de objetivo de la preparación. Solo lista las
+    // facultades que ya aparecieron esta semana (las de hoy, marcadas como nuevas).
+    void ArmarReglas()
+    {
+        int dia = partida != null ? partida.Dia : 0;
+        diaReglas = dia;
+        var cfg = partida != null ? partida.Cfg : null;
+        if (objetivoIntro != null && cfg != null)
+            objetivoIntro.text = $"Sírvete antes de las {Puntaje.Hora(cfg.minutoLimiteParcial)} · eres el #{partida.PuestoJugador} de la fila · cada colado delante te atrasa {(cfg.minutosPorPersona * 60f):0} s";
+        if (textoGuia != null) textoGuia.text = TextoPestana(pestana, dia, cfg);
+    }
+
+    string Titular(string s) => $"<color=#{UIFabrica.Hex(Amarillo)}>{s}</color>\n";
+
+    string TextoPestana(int cual, int dia, PartidaConfig cfg)
+    {
+        sb.Clear();
+        switch (cual)
+        {
+            case 0:
+                sb.Append(Titular("TU OBJETIVO"));
+                if (cfg != null)
+                    sb.Append("Servirte antes de las ").Append(Puntaje.Hora(cfg.minutoLimiteParcial))
+                      .Append(" para llegar comido al parcial de la 1:00. Cada colado que se mete delante de ti te retrasa ")
+                      .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s.\n\n");
+                sb.Append(Titular("LA REGLA DE ORO"));
+                sb.Append("Un colado solo es vulnerable mientras se mete: anillo <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">amarillo</color> (se acerca) o ");
+                sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Cuando ya quedó adentro, es intocable.\n\n");
+                sb.Append(Titular("CUIDADO CON LOS INOCENTES"));
+                sb.Append("No tienen anillo. Si los atacas, la <color=#").Append(UIFabrica.Hex(Verde)).Append(">Paciencia</color> de la fila baja y en 0 te sacan a ti. ");
+                sb.Append("Cada colado que entra delante sube el <color=#").Append(UIFabrica.Hex(Morado)).Append(">Escándalo</color>.");
+                break;
+            case 1:
+                sb.Append(Titular("CADA FACULTAD TIENE SU SEÑAL Y SU HERRAMIENTA"));
+                var spawner = partida != null ? partida.spawner : null;
+                if (spawner != null && spawner.facultades != null)
+                    foreach (var fac in spawner.facultades)
+                    {
+                        if (fac == null || fac.diaAparicion > dia + 1) continue;   // diaAparicion: 1 = lunes
+                        sb.Append("<color=#").Append(UIFabrica.Hex(fac.colorAcento)).Append(">").Append(fac.nombre.ToUpperInvariant()).Append("</color>");
+                        if (fac.diaAparicion == dia + 1 && dia > 0) sb.Append("  <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">NUEVA</color>");
+                        sb.Append("\n<size=24>").Append(fac.tell).Append(".  Lo saca: <color=#").Append(UIFabrica.Hex(Verde)).Append(">")
+                          .Append(NombreHerramienta(fac.counter)).Append("</color>  ·  no le hace nada: <color=#").Append(UIFabrica.Hex(Rojo)).Append(">")
+                          .Append(NombreHerramienta(fac.resistencia)).Append("</color></size>\n\n");
+                    }
+                break;
+            default:
+                sb.Append(Titular("CONTROLES"));
+                sb.Append("WASD  ·  moverse\nMOUSE  ·  apuntar\nCLIC  ·  usar la herramienta\n1 – 3  ·  sacar una herramienta (otra vez: guardarla)\n");
+                sb.Append("CLIC DERECHO  ·  poner conos\nQ  ·  aliados (se pagan con Dignidad)\nESC  ·  pausa\nF3  ·  ver FPS");
+                break;
+        }
+        return sb.ToString();
+    }
+
+    // =============================== Menús emergentes ===============================
+
+    GameObject Emergente(string nombre, Vector2 tam, string titulo, System.Action cerrar, out RectTransform caja)
+    {
+        var fondo = Pantalla(nombre, 0.7f, false, raizMenus);
+        caja = UIFabrica.Nodo("Caja", fondo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, tam);
+        UIFabrica.CajaEstilo(caja, UIFabrica.Caja.Panel, false, 1.05f);
+        UIFabrica.Titulo(UIFabrica.Nodo("Título", caja, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(tam.x - 160f, 70f)),
+            titulo, 56, Amarillo);
+        var x = UIFabrica.Boton(caja, "X", Vector2.zero, new Vector2(64f, 64f), UIFabrica.Rojo, cerrar);
+        var rx = (RectTransform)x.transform;
+        rx.anchorMin = rx.anchorMax = new Vector2(1f, 1f);
+        rx.anchoredPosition = new Vector2(-46f, -46f);
+        return fondo;
+    }
+
+    void ConstruirGuia()
+    {
+        menuGuia = Emergente("Guía", new Vector2(1320f, 760f), "GUÍA", CerrarMenus, out var caja);
+        string[] nombres = { "Objetivo", "Facultades", "Controles" };
+        for (int i = 0; i < 3; i++)
+        {
+            int cual = i;
+            pestanas[i] = UIFabrica.Boton(caja, nombres[i], Vector2.zero, new Vector2(300f, 62f), Pizarra, () => ElegirPestana(cual));
+            var r = (RectTransform)pestanas[i].transform;
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 1f);
+            r.anchoredPosition = new Vector2((i - 1) * 320f, -130f);
+        }
+        var marco = UIFabrica.Nodo("Contenido", caja, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(1240f, 540f));
+        UIFabrica.CajaEstilo(marco, UIFabrica.Caja.RanuraComun);
+        textoGuia = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", marco, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 34f),
+            "", 28, TextAnchor.UpperLeft, Color.white);
+        textoGuia.lineSpacing = 1.05f;
+    }
+
+    void ConstruirOpciones()
+    {
+        menuOpciones = Emergente("Opciones", new Vector2(860f, 560f), "OPCIONES", CerrarMenus, out var caja);
+        UIFabrica.Texto(UIFabrica.Nodo("Volumen", caja, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -130f), new Vector2(700f, 36f)),
+            "VOLUMEN", 28, TextAnchor.MiddleCenter, Tenue);
+        var menos = UIFabrica.Boton(caja, "-", new Vector2(-300f, 60f), new Vector2(72f, 64f), Pizarra, () => CambiarVolumen(-0.1f));
+        var mas = UIFabrica.Boton(caja, "+", new Vector2(300f, 60f), new Vector2(72f, 64f), Pizarra, () => CambiarVolumen(0.1f));
+        var fondoVol = UIFabrica.Nodo("Barra", caja, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(460f, 30f));
+        barraVolumen = UIFabrica.BarraSegmentada(fondoVol, Verde, 10);
+        txtVolumen = UIFabrica.Texto(UIFabrica.Nodo("Valor", caja, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 14f), new Vector2(300f, 34f)),
+            "", 26, TextAnchor.MiddleCenter, Color.white);
+        var pantalla = UIFabrica.Boton(caja, "", new Vector2(0f, -70f), new Vector2(560f, 68f), Pizarra, () => { Screen.fullScreen = !Screen.fullScreen; RefrescarOpciones(!Screen.fullScreen); });
+        txtPantalla = pantalla.GetComponentInChildren<Text>();
+        var fps = UIFabrica.Boton(caja, "", new Vector2(0f, -160f), new Vector2(560f, 68f), Pizarra, () => { MostrarFps(!verFps); RefrescarOpciones(Screen.fullScreen); });
+        txtVerFps = fps.GetComponentInChildren<Text>();
+    }
+
+    void AbrirGuia(int cual)
+    {
+        CerrarMenus();
+        menuGuia.SetActive(true);
+        ElegirPestana(cual);
+        if (partida != null) partida.MenuEmergente = true;
+    }
+
+    void AbrirOpciones()
+    {
+        CerrarMenus();
+        menuOpciones.SetActive(true);
+        RefrescarOpciones(Screen.fullScreen);
+        if (partida != null) partida.MenuEmergente = true;
+    }
+
+    void CerrarMenus()
+    {
+        if (menuGuia != null) menuGuia.SetActive(false);
+        if (menuOpciones != null) menuOpciones.SetActive(false);
+        if (partida != null) partida.MenuEmergente = false;
+    }
+
+    bool MenuAbierto => (menuGuia != null && menuGuia.activeSelf) || (menuOpciones != null && menuOpciones.activeSelf);
+
+    void ElegirPestana(int cual)
+    {
+        pestana = cual;
+        for (int i = 0; i < pestanas.Length; i++)
+        {
+            var img = (Image)pestanas[i].targetGraphic;
+            bool activa = i == cual;
+            img.sprite = activa ? UIFabrica.SpriteCaja(UIFabrica.Caja.Primario) : UIFabrica.Panel;
+            img.color = activa ? Color.white : Pizarra;
+            var t = pestanas[i].GetComponentInChildren<Text>();
+            t.color = activa ? new Color(0.17f, 0.09f, 0.04f) : UIFabrica.TextoPrincipal;
+        }
+        ArmarReglas();
+    }
+
+    void CambiarVolumen(float delta)
+    {
+        AudioListener.volume = Mathf.Clamp01(Mathf.Round((AudioListener.volume + delta) * 10f) / 10f);
+        PlayerPrefs.SetFloat(ClaveVolumen, AudioListener.volume);
+        RefrescarOpciones(Screen.fullScreen);
+    }
+
+    // 'completa': el estado que tendrá la pantalla (Screen.fullScreen cambia al cuadro siguiente).
+    void RefrescarOpciones(bool completa)
+    {
+        barraVolumen.fillAmount = AudioListener.volume;
+        txtVolumen.text = $"{AudioListener.volume * 100f:0} %";
+        txtPantalla.text = completa ? "PANTALLA COMPLETA: SÍ" : "PANTALLA COMPLETA: NO";
+        txtVerFps.text = verFps ? "MOSTRAR FPS: SÍ" : "MOSTRAR FPS: NO";
+    }
+
+    void MostrarFps(bool si)
+    {
+        verFps = si;
+        txtFps.gameObject.SetActive(verFps);
     }
 
     void ConstruirPausa()
     {
-        panelPausa = Pantalla("Pausa", 0.6f);
+        panelPausa = Pantalla("Pausa", 0.9f);
         var t = panelPausa.transform;
-        UIFabrica.Texto(UIFabrica.Nodo("Título", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(900f, 120f)),
-            "Pausa", 90, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-        UIFabrica.Boton(t, "Seguir (Esc)", new Vector2(0f, -10f), new Vector2(420f, 80f), new Color(0.2f, 0.55f, 0.3f), () => partida.Pausar(false));
-        UIFabrica.Boton(t, "Reiniciar (R)", new Vector2(0f, -110f), new Vector2(420f, 80f), new Color(0.3f, 0.35f, 0.45f), () => partida.Reiniciar());
-        UIFabrica.Boton(t, "Salir", new Vector2(0f, -210f), new Vector2(420f, 80f), new Color(0.5f, 0.2f, 0.2f), () => partida.Salir());
+        UIFabrica.Titulo(UIFabrica.Nodo("Título", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(900f, 130f)),
+            "PAUSA", 110, Color.white);
+        UIFabrica.Boton(t, "Seguir (Esc)", new Vector2(0f, 20f), new Vector2(460f, 84f), Amarillo, () => partida.Pausar(false));
+        UIFabrica.Boton(t, "Opciones", new Vector2(0f, -80f), new Vector2(460f, 72f), Pizarra, AbrirOpciones);
+        UIFabrica.Boton(t, "Reiniciar (R)", new Vector2(0f, -170f), new Vector2(460f, 72f), UIFabrica.AzulClaro, () => partida.Reiniciar());
+        UIFabrica.Boton(t, "Salir", new Vector2(0f, -260f), new Vector2(460f, 72f), UIFabrica.Rojo, () => partida.Salir());
     }
 
     void ConstruirFin()
     {
-        panelFin = Pantalla("Resultados", 0.85f);
+        panelFin = Pantalla("Resultados", 0.95f);
         var t = panelFin.transform;
-        finTitulo = UIFabrica.Texto(UIFabrica.Nodo("Título", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1600f, 110f)),
-            "", 80, TextAnchor.MiddleCenter, Amarillo, FontStyle.Bold);
+        finTitulo = UIFabrica.Titulo(UIFabrica.Nodo("Título", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(1700f, 120f)),
+            "", 84, Amarillo);
 
-        var izq = UIFabrica.Nodo("Rango", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-430f, 40f), new Vector2(420f, 420f));
-        UIFabrica.Imagen(izq, Panel);
-        UIFabrica.Texto(UIFabrica.Nodo("Etiqueta", izq, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(400f, 40f)),
-            "Rango", 30, TextAnchor.MiddleCenter, Tenue);
-        finRango = UIFabrica.Texto(UIFabrica.Nodo("Letra", izq, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(400f, 240f)),
-            "", 200, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-        finEfectividad = UIFabrica.Texto(UIFabrica.Nodo("Efectividad", izq, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(400f, 50f)),
+        var izq = UIFabrica.Nodo("Rango", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-440f, 50f), new Vector2(420f, 420f));
+        UIFabrica.CajaEstilo(izq, UIFabrica.Caja.Panel, true);
+        UIFabrica.Texto(UIFabrica.Nodo("Etiqueta", izq, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -18f), new Vector2(400f, 40f)),
+            "RANGO", 32, TextAnchor.MiddleCenter, Tenue);
+        finRango = UIFabrica.Titulo(UIFabrica.Nodo("Letra", izq, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(400f, 250f)),
+            "", 220, Color.white);
+        finEfectividad = UIFabrica.Texto(UIFabrica.Nodo("Efectividad", izq, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(400f, 50f)),
             "", 34, TextAnchor.MiddleCenter, Color.white);
 
-        var der = UIFabrica.Nodo("Estadísticas", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(230f, 40f), new Vector2(860f, 420f));
-        UIFabrica.Imagen(der, Panel);
-        finCuerpo = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", der, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 28f),
-            "", 30, TextAnchor.MiddleLeft, Color.white);
-        finCuerpo.lineSpacing = 1.15f;
+        var der = UIFabrica.Nodo("Estadísticas", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(230f, 50f), new Vector2(880f, 420f));
+        UIFabrica.CajaEstilo(der, UIFabrica.Caja.Panel, true);
+        finCuerpo = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", der, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 30f),
+            "", 29, TextAnchor.MiddleLeft, Color.white);
+        finCuerpo.lineSpacing = 1.1f;
 
-        finAlmuerzo = UIFabrica.Texto(UIFabrica.Nodo("Almuerzo", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(1500f, 90f)),
-            "", 34, TextAnchor.MiddleCenter, Amarillo, FontStyle.Italic);
+        finAlmuerzo = UIFabrica.Texto(UIFabrica.Nodo("Almuerzo", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -235f), new Vector2(1500f, 80f)),
+            "", 32, TextAnchor.MiddleCenter, Amarillo);
+        finHistoria = UIFabrica.Texto(UIFabrica.Nodo("Cierre del día", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(1500f, 44f)),
+            "", 26, TextAnchor.MiddleCenter, Color.white);
 
-        UIFabrica.Boton(t, "Jugar otra vez (R)", new Vector2(-230f, -370f), new Vector2(420f, 80f), new Color(0.2f, 0.55f, 0.3f), () => partida.Reiniciar());
-        UIFabrica.Boton(t, "Salir", new Vector2(230f, -370f), new Vector2(420f, 80f), new Color(0.5f, 0.2f, 0.2f), () => partida.Salir());
+        UIFabrica.Boton(t, "Jugar otra vez (R)", new Vector2(-240f, -380f), new Vector2(440f, 84f), Amarillo, () => partida.Reiniciar());
+        UIFabrica.Boton(t, "Salir", new Vector2(240f, -380f), new Vector2(440f, 84f), UIFabrica.Rojo, () => partida.Salir());
     }
 
     void ConstruirRanuras()
@@ -304,34 +590,45 @@ public class HUDPartida : MonoBehaviour
         ranuras.Clear();
         if (cinturon == null) return;
         var lista = cinturon.Herramientas;
-        const float ancho = 190f, alto = 110f, sep = 16f;
-        float total = lista.Count * ancho + (lista.Count - 1) * sep;
-        barraHerramientas.sizeDelta = new Vector2(total, alto);
+        const float lado = 124f, sep = 14f;
+        float total = lista.Count * lado + Mathf.Max(0, lista.Count - 1) * sep;
+        barraHerramientas.sizeDelta = new Vector2(Mathf.Max(total, 1f), lado);
         for (int i = 0; i < lista.Count; i++)
         {
             var h = lista[i];
             var r = new Ranura { h = h };
-            r.rt = UIFabrica.Nodo("Ranura " + (i + 1), barraHerramientas, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(i * (ancho + sep), 0f), new Vector2(ancho, alto));
-            r.fondo = UIFabrica.Imagen(r.rt, Panel);
-            Color c = h != null && h.datos != null ? h.datos.color : Color.white;
-            c.a = 1f;
-            r.acento = UIFabrica.Imagen(UIFabrica.Nodo("Acento", r.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(ancho, 6f)), c);
-            r.recarga = UIFabrica.Imagen(UIFabrica.Nodo("Recarga", r.rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -10f), new Vector2(46f, 46f)),
-                new Color(1f, 1f, 1f, 0.9f), UIFabrica.Circulo);
+            r.rt = UIFabrica.Nodo("Ranura " + (i + 1), barraHerramientas, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f),
+                                  new Vector2(lado * 0.5f + i * (lado + sep), 0f), new Vector2(lado, lado));
+            // Común (gris azulado) o activa (azul), como la rareza de los objetos en Fortnite.
+            r.fondo = UIFabrica.CajaEstilo(r.rt, UIFabrica.Caja.RanuraComun, true);
+            var icono = h != null && h.datos != null ? h.datos.icono : null;
+            if (icono != null)
+            {
+                r.icono = UIFabrica.Imagen(UIFabrica.Nodo("Ícono", r.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(84f, 84f)), Color.white, icono);
+                r.icono.preserveAspect = true;
+            }
+            // Sin ícono: el nombre en el centro.
+            r.nombre = UIFabrica.Texto(UIFabrica.Nodo("Nombre", r.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(lado - 16f, 56f)),
+                h != null && h.datos != null ? h.datos.nombre.ToUpperInvariant() : "?", 22, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
+            r.nombre.resizeTextForBestFit = true;
+            r.nombre.resizeTextMinSize = 14;
+            r.nombre.resizeTextMaxSize = 22;
+            r.nombre.gameObject.SetActive(icono == null);
+            // Recarga: barrido oscuro sobre toda la ranura.
+            r.recarga = UIFabrica.Imagen(UIFabrica.Estirar(UIFabrica.Nodo("Recarga", r.rt, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 4f),
+                new Color(0f, 0f, 0f, 0.6f), UIFabrica.Panel);
             r.recarga.type = Image.Type.Filled;
             r.recarga.fillMethod = Image.FillMethod.Radial360;
             r.recarga.fillOrigin = (int)Image.Origin360.Top;
-            r.recarga.fillClockwise = true;
-            UIFabrica.Texto(UIFabrica.Nodo("Tecla", r.rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -6f), new Vector2(40f, 40f)),
-                (i + 1).ToString(), 30, TextAnchor.UpperLeft, Tenue, FontStyle.Bold);
-            r.nombre = UIFabrica.Texto(UIFabrica.Nodo("Nombre", r.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(ancho - 12f, 34f)),
-                h != null && h.datos != null ? h.datos.nombre : "?", 24, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
-            r.nombre.resizeTextForBestFit = true;      // "Botella de agua" en una sola línea
-            r.nombre.resizeTextMinSize = 14;
-            r.nombre.resizeTextMaxSize = 24;
-            r.nombre.horizontalOverflow = HorizontalWrapMode.Overflow;
-            r.estado = UIFabrica.Texto(UIFabrica.Nodo("Estado", r.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(ancho - 12f, 30f)),
-                "", 20, TextAnchor.MiddleCenter, Tenue);
+            r.recarga.fillClockwise = false;
+            UIFabrica.Inclinar(r.recarga.gameObject);
+            // Tecla en un cuadrito oscuro arriba a la izquierda.
+            var tecla = UIFabrica.Nodo("Tecla", r.rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(8f, -8f), new Vector2(30f, 30f));
+            UIFabrica.PanelEstilo(tecla, new Color(0.04f, 0.06f, 0.11f, 0.95f));
+            UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Número", tecla, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero)),
+                (i + 1).ToString(), 22, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold, false);
+            r.estado = UIFabrica.Texto(UIFabrica.Nodo("Estado", r.rt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(lado - 10f, 26f)),
+                "", 19, TextAnchor.MiddleCenter, Tenue);
             ranuras.Add(r);
         }
     }
@@ -340,8 +637,8 @@ public class HUDPartida : MonoBehaviour
     {
         switch (t)
         {
-            case TipoHerramienta.Agua: return "agua [1]";
-            case TipoHerramienta.Megafono: return "megáfono [2]";
+            case TipoHerramienta.Agua: return "agua";
+            case TipoHerramienta.Megafono: return "grito";
             case TipoHerramienta.Silbato: return "silbato";
             case TipoHerramienta.Camara: return "cámara";
             default: return "conos";
@@ -354,17 +651,21 @@ public class HUDPartida : MonoBehaviour
     {
         if (cam == null) cam = Camera.main;
         var kb = Keyboard.current;
-        if (kb != null && kb.f3Key.wasPressedThisFrame)
-        {
-            verFps = !verFps;
-            txtFps.gameObject.SetActive(verFps);
-        }
+        if (kb != null && kb.f3Key.wasPressedThisFrame) MostrarFps(!verFps);
+        if (kb != null && kb.escapeKey.wasPressedThisFrame && MenuAbierto) CerrarMenus();
         if (partida == null) return;
 
         float dt = Time.unscaledDeltaTime;
+        if (fundidoAlfa > 0f)
+        {
+            fundidoAlfa = Mathf.MoveTowards(fundidoAlfa, 0f, dt / 0.45f);
+            fundido.color = new Color(0.02f, 0.03f, 0.07f, fundidoAlfa);
+            if (fundidoAlfa <= 0f) fundido.gameObject.SetActive(false);
+        }
         ActualizarArriba(dt);
         ActualizarHerramientas();
         ActualizarColados();
+        ActualizarAliados();
         ActualizarAvisos(dt);
         if (verFps && medidor != null) txtFps.text = medidor.Resumen;
     }
@@ -372,7 +673,13 @@ public class HUDPartida : MonoBehaviour
     void ActualizarArriba(float dt)
     {
         reloj.text = partida.HoraTexto;
-        fase.text = partida.FaseActual + (partida.Velocidad > 1f ? $"   (x{partida.Velocidad:0})" : "");
+        fase.text = (string.IsNullOrEmpty(partida.FaseActual) ? partida.NombreDia : $"{partida.NombreDia} · {partida.FaseActual}")
+                    + (partida.Velocidad > 1f ? $"   (x{partida.Velocidad:0})" : "");
+        if (panelIntro.activeSelf || MenuAbierto)
+        {
+            diaIntro.text = partida.NombreDia.ToUpperInvariant();
+            if (partida.Dia != diaReglas) ArmarReglas();   // Carlos permite cambiar el día en la selección
+        }
         barraDia.fillAmount = partida.Progreso;
         float servido = partida.MinutoServidoEstimado;
         int limite = partida.Cfg.minutoLimiteParcial;
@@ -388,41 +695,53 @@ public class HUDPartida : MonoBehaviour
         var d = destelloPaciencia.color;
         d.a = Mathf.MoveTowards(d.a, 0f, dt * 2f);
         destelloPaciencia.color = d;
-        txtPaciencia.text = $"Paciencia de la fila  <b>{partida.Paciencia:0}</b>";
+        txtPaciencia.text = $"PACIENCIA DE LA FILA   <size=30><color=#{UIFabrica.Hex(Verde)}>{partida.Paciencia:0}</color></size>";
         barraEscandalo.fillAmount = partida.Escandalo / 100f;
-        txtEscandalo.text = $"Escándalo  <b>{partida.Escandalo:0}</b>";
+        txtEscandalo.text = $"ESCÁNDALO   <size=30><color=#{UIFabrica.Hex(Morado)}>{partida.Escandalo:0}</color></size>";
 
         var s = partida.Stats;
+        txtStats.text = s.infiltradosDelante > 0 ? $"FRUSTRADOS\nCOLADOS  <size=18>({s.infiltradosDelante} DELANTE)</size>\nDIGNIDAD" : "FRUSTRADOS\nCOLADOS\nDIGNIDAD";
         sb.Clear();
-        sb.Append("Frustrados  <b><color=#").Append(UIFabrica.Hex(Verde)).Append('>').Append(s.Frustrados).Append("</color></b>\n");
-        sb.Append("Infiltrados  <b><color=#").Append(UIFabrica.Hex(Rojo)).Append('>').Append(s.Infiltrados).Append("</color></b>");
-        if (s.infiltradosDelante > 0) sb.Append("  (").Append(s.infiltradosDelante).Append(" delante)");
-        sb.Append("\nDignidad  <b><color=#").Append(UIFabrica.Hex(Amarillo)).Append('>').Append(s.dignidad).Append("</color></b>");
-        txtStats.text = sb.ToString();
+        sb.Append("<color=#").Append(UIFabrica.Hex(Verde)).Append('>').Append(s.Frustrados).Append("</color>\n");
+        sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append('>').Append(s.Infiltrados).Append("</color>\n");
+        sb.Append("<color=#").Append(UIFabrica.Hex(Amarillo)).Append('>').Append(s.dignidad).Append("</color>");
+        txtStatsNum.text = sb.ToString();
     }
 
     void ActualizarHerramientas()
     {
         if (cinturon == null) return;
         if (ranuras.Count != cinturon.Herramientas.Count) ConstruirRanuras();
+        var actualH = cinturon.Actual;
+        string manos = actualH == null ? "1–3 para sacar una herramienta" : "La misma tecla la guarda";
+        if (txtManos.text != manos) txtManos.text = manos;
+        string enMano = actualH == null || actualH.datos == null ? "MANOS LIBRES" : actualH.datos.nombre.ToUpperInvariant();
+        if (txtActual.text != enMano) txtActual.text = enMano;
+        txtActual.color = actualH == null ? Tenue : Color.white;
         for (int i = 0; i < ranuras.Count; i++)
         {
             var r = ranuras[i];
             var h = r.h;
             if (h == null || h.datos == null) continue;
-            bool actual = h == cinturon.Actual;
-            r.rt.localScale = Vector3.one * (actual ? 1.08f : 0.94f);
-            r.fondo.color = actual ? new Color(0.16f, 0.18f, 0.24f, 0.95f) : Panel;
+            bool actual = h == actualH;
+            float escala = Mathf.MoveTowards(r.rt.localScale.x, actual ? 1.1f : 0.92f, Time.unscaledDeltaTime * 2f);
+            r.rt.localScale = new Vector3(escala, escala, 1f);
+            if (r.activa != actual)
+            {
+                r.activa = actual;
+                r.fondo.sprite = UIFabrica.SpriteCaja(actual ? UIFabrica.Caja.RanuraActiva : UIFabrica.Caja.RanuraComun);
+            }
+            if (r.icono != null) r.icono.color = h.Lista ? Color.white : new Color(1f, 1f, 1f, 0.55f);
             r.recarga.fillAmount = h.Congelada ? 1f : 1f - h.ProgresoRecarga;
-            r.recarga.color = h.Congelada ? new Color(0.5f, 0.8f, 1f, 0.9f) : new Color(1f, 1f, 1f, 0.85f);
+            r.recarga.color = h.Congelada ? new Color(0.3f, 0.6f, 1f, 0.6f) : new Color(0f, 0f, 0f, 0.6f);
 
             string estado;
             Color ce = Tenue;
-            if (h.Congelada) { estado = "congelada"; ce = new Color(0.5f, 0.8f, 1f); }
+            if (h.Congelada) { estado = "CONGELADA"; ce = new Color(0.5f, 0.8f, 1f); }
             else if (h.EnRecarga) { estado = $"{h.SegundosRestantes:0.0} s"; ce = Amarillo; }
-            else if (!h.TieneMunicion) { estado = "vacía: ve al bebedero"; ce = Rojo; }
-            else estado = h.UsaMunicion ? $"{h.Municion}/{h.datos.municionMax}  lista" : "lista";
-            if (h.UsaMunicion && h.EnRecarga) estado += $"  ({h.Municion}/{h.datos.municionMax})";
+            else if (!h.TieneMunicion) { estado = "¡AL BEBEDERO!"; ce = Rojo; }
+            else estado = h.UsaMunicion ? $"{h.Municion}/{h.datos.municionMax}" : "LISTA";
+            if (h.UsaMunicion && h.EnRecarga) estado = $"{h.Municion}/{h.datos.municionMax} · {h.SegundosRestantes:0.0}";
             r.estado.text = estado;
             r.estado.color = ce;
         }
@@ -451,7 +770,8 @@ public class HUDPartida : MonoBehaviour
                 bool dentro = sp.z > 0f && sp.x > 0f && sp.y > 0f && sp.x < Screen.width && sp.y < Screen.height;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(capaMundo, sp, null, out Vector2 local);
 
-                if (dentro && (e.Verguenza > 0.5f || e.Estado == EstadoEstudiante.Intento))
+                bool sapo = aliados != null && aliados.LoVeUnSapo(e.transform.position);
+                if (dentro && (e.Verguenza > 0.5f || e.Estado == EstadoEstudiante.Intento || e.TieneEvidencia || sapo))
                 {
                     var m = MarcaN(nMarcas++);
                     m.rt.anchoredPosition = local;
@@ -459,6 +779,8 @@ public class HUDPartida : MonoBehaviour
                     bool intento = e.Estado == EstadoEstudiante.Intento;
                     if (m.filaIntento.activeSelf != intento) m.filaIntento.SetActive(intento);
                     m.intento.fillAmount = e.ProgresoIntento;
+                    if (m.evidencia.activeSelf != e.TieneEvidencia) m.evidencia.SetActive(e.TieneEvidencia);
+                    if (m.sapo.activeSelf != sapo) m.sapo.SetActive(sapo);
                 }
                 else if (!dentro && amenaza)
                 {
@@ -486,12 +808,20 @@ public class HUDPartida : MonoBehaviour
             var m = new Marca();
             m.rt = UIFabrica.Nodo("Marca", capaMundo, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(90f, 26f));
             var f1 = UIFabrica.Nodo("Fondo vergüenza", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(90f, 12f));
-            UIFabrica.Imagen(f1, new Color(0f, 0f, 0f, 0.6f));
-            m.verguenza = UIFabrica.Barra(UIFabrica.Estirar(UIFabrica.Nodo("Vergüenza", f1, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 2f), Rosa);
+            m.verguenza = UIFabrica.BarraSegmentada(f1, Rosa, 5);
             var f2 = UIFabrica.Nodo("Fondo intento", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(90f, 8f));
-            UIFabrica.Imagen(f2, new Color(0f, 0f, 0f, 0.6f));
-            m.intento = UIFabrica.Barra(UIFabrica.Estirar(UIFabrica.Nodo("Intento", f2, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 1f), Rojo);
+            m.intento = UIFabrica.BarraSegmentada(f2, Rojo, 1);
             m.filaIntento = f2.gameObject;
+            // Cámara de Carlos: el colado fotografiado ya no puede alegar (Derecho).
+            var ev = UIFabrica.Nodo("Evidencia", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(160f, 26f));
+            UIFabrica.Texto(ev, "EVIDENCIA", 20, TextAnchor.LowerCenter, new Color(1f, 0.45f, 1f), FontStyle.Bold);
+            m.evidencia = ev.gameObject;
+            m.evidencia.SetActive(false);
+            // Sapo (aliado): señala al colado que se acerca a su lado de la fila.
+            var sp = UIFabrica.Nodo("Sapo", m.rt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(-4f, 8f), new Vector2(30f, 44f));
+            UIFabrica.Titulo(sp, "!", 44, Verde);
+            m.sapo = sp.gameObject;
+            m.sapo.SetActive(false);
             marcas.Add(m);
         }
         var r = marcas[i];
@@ -508,6 +838,61 @@ public class HUDPartida : MonoBehaviour
         if (!f.gameObject.activeSelf) f.gameObject.SetActive(true);
         return f;
     }
+
+    // =============================== Aliados ===============================
+
+    void ActualizarAliados()
+    {
+        bool ver = aliados != null && partida.Estado == EstadoPartida.Jugando;
+        if (panelAliados.gameObject.activeSelf != ver) panelAliados.gameObject.SetActive(ver);
+        if (!ver) return;
+
+        bool abierto = aliados.MenuAbierto;
+        if (aliadosAbierto.activeSelf != abierto)
+        {
+            aliadosAbierto.SetActive(abierto);
+            aliadosCerrado.SetActive(!abierto);
+            panelAliados.sizeDelta = new Vector2(360f, abierto ? AltoAliadosAbierto : AltoAliadosCerrado);
+        }
+        if (!abierto)
+        {
+            sb.Clear();
+            sb.Append("<color=#").Append(UIFabrica.Hex(Amarillo)).Append(">Q</color>  ALIADOS   <size=20><color=#").Append(UIFabrica.Hex(Gris)).Append('>');
+            LineaActivos();
+            sb.Append("</color></size>");
+            Poner(txtAliadosCerrado, sb.ToString());
+            return;
+        }
+
+        Poner(txtAliadosDignidad, $"DIGNIDAD  <color=#{UIFabrica.Hex(Amarillo)}>{partida.DignidadDisponible}</color>");
+        for (int i = 0; i < 4; i++)
+        {
+            var t = OrdenAliados[i];
+            string motivo = aliados.Motivo(t);
+            bool puede = motivo == null;
+            aliNombre[i].color = puede ? UIFabrica.TextoPrincipal : Gris;
+            aliCosto[i].color = puede ? Amarillo : Gris;
+            Poner(aliCosto[i], aliados.Costo(t).ToString());
+            // Disponible: qué hace. No disponible: por qué (en rojo suave).
+            Poner(aliDetalle[i], puede ? QueHaceAliado[i] : motivo.ToUpperInvariant());
+            aliDetalle[i].color = puede ? Tenue : new Color(1f, 0.55f, 0.5f);
+            aliTecla[i].color = puede ? new Color(0.04f, 0.06f, 0.11f, 0.95f) : new Color(0.04f, 0.06f, 0.11f, 0.5f);
+        }
+    }
+
+    static void Poner(Text t, string s) { if (t.text != s) t.text = s; }
+
+    // Los aliados que siguen activos, sin armar strings nuevos cada cuadro.
+    void LineaActivos()
+    {
+        int sapos = aliados.Contar(TipoAliado.Sapo);
+        float v = aliados.SegundosRestantes(TipoAliado.Vendedor), ch = aliados.SegundosRestantes(TipoAliado.Chismoso);
+        if (sapos > 0) sb.Append("SAPO x").Append(sapos).Append("   ");
+        if (v > 0f) sb.Append("TINTO ").Append(Mathf.CeilToInt(v)).Append(" s   ");
+        if (ch > 0f) sb.Append("CHISME ").Append(Mathf.CeilToInt(ch)).Append(" s");
+    }
+
+    void AlAvisoAliado(string texto, bool ok) => Banner(texto, ok ? Verde : Rojo, ok ? 2f : 1.2f);
 
     // =============================== Avisos ===============================
 
@@ -534,6 +919,13 @@ public class HUDPartida : MonoBehaviour
         if (tipo == EventoPartida.FalsoPositivo) Banner("¡Era inocente!", new Color(1f, 0.5f, 0.2f), 1.2f);
     }
 
+    // La herramienta no le hizo nada (p. ej. agua contra Sistemas): que el jugador lo vea.
+    void AlResistir(Estudiante e, TipoHerramienta tipo)
+    {
+        if (e == null || partida == null || partida.Estado != EstadoPartida.Jugando) return;
+        Avisar(e.transform.position + Vector3.up * 2.6f, $"¡RESISTE EL {NombreHerramienta(tipo).ToUpperInvariant()}!", Gris, 26);
+    }
+
     void Banner(string texto, Color c, float segundos = 2.4f)
     {
         banner.text = texto;
@@ -549,8 +941,7 @@ public class HUDPartida : MonoBehaviour
         {
             a = new Aviso();
             a.rt = UIFabrica.Nodo("Aviso", capaMundo, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(520f, 50f));
-            a.t = UIFabrica.Texto(a.rt, "", tam, TextAnchor.LowerCenter, c, FontStyle.Bold);
-            a.t.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            a.t = UIFabrica.Titulo(a.rt, "", tam, c, TextAnchor.LowerCenter);
             avisos.Add(a);
         }
         a.mundo = mundo;
@@ -589,12 +980,23 @@ public class HUDPartida : MonoBehaviour
 
     void AlEstado(EstadoPartida estado)
     {
-        panelIntro.SetActive(estado == EstadoPartida.Intro && !partida.EnHistoria);
-        panelHistoria.SetActive(estado == EstadoPartida.Intro && partida.EnHistoria);
+        bool intro = estado == EstadoPartida.Intro;
+        panelTitulo.SetActive(intro && partida.EnTitulo);
+        panelIntro.SetActive(intro && partida.EnPreparacion);
+        panelHistoria.SetActive(intro && partida.EnHistoria);
         panelPausa.SetActive(estado == EstadoPartida.Pausa);
         panelFin.SetActive(estado == EstadoPartida.Terminada);
-        // Las herramientas solo estorban detrás de la intro y de los resultados.
+        // El HUD del juego no ensucia el título, la historia ni los resultados.
+        capaJuego.gameObject.SetActive(estado == EstadoPartida.Jugando || estado == EstadoPartida.Pausa);
         barraHerramientas.gameObject.SetActive(estado == EstadoPartida.Jugando || estado == EstadoPartida.Pausa);
+        if (estado != EstadoPartida.Pausa && estado != EstadoPartida.Intro) CerrarMenus();
+        // ¡A la fila!: fundido desde negro al entrar al mapa.
+        if (estado == EstadoPartida.Jugando && partida.Segundos <= 0.01f)
+        {
+            fundidoAlfa = 1f;
+            fundido.color = new Color(0.02f, 0.03f, 0.07f, 1f);
+            fundido.gameObject.SetActive(true);
+        }
         if (estado == EstadoPartida.Terminada) LlenarResultados();
     }
 
@@ -630,6 +1032,10 @@ public class HUDPartida : MonoBehaviour
             : r.minutosSinTi > r.minutosAlmuerzo + 0.01f
                 ? $"Te serviste a las {hora} y {parcial}. Sin ti habría sido a las {sinTi}"
                 : $"Te serviste a las {hora} y {parcial}.";
+        var historia = partida.HistoriaHoy;
+        finHistoria.text = partida.Derrota
+            ? $"La fila te da otra oportunidad: mañana repites el {partida.NombreDia.ToLowerInvariant()}."
+            : historia != null ? historia.cierre : "";
     }
 }
 
@@ -646,3 +1052,4 @@ public class Parpadeo : MonoBehaviour
         g.color = c;
     }
 }
+

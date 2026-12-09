@@ -92,12 +92,18 @@ public class AudioPartida : MonoBehaviour
 
     void AlUsar(Herramienta h)
     {
+        // Las herramientas que traen su propio clip (silbato, cámara, conos de Carlos) ya suenan en 2D.
+        if (h.datos != null && h.datos.sonidoUso != null) return;
         if (h.datos != null && h.datos.sonidoUso != null) return; // la herramienta trae su propio sonido (Carlos)
         var clip = h.Tipo == TipoHerramienta.Agua ? agua : h.Tipo == TipoHerramienta.Megafono ? megafono : clickUI;
         Sonar(clip, 1f, Random.Range(0.95f, 1.05f));
     }
 
-    void AlVacio(Herramienta h) => Sonar(vacio, 0.8f);
+    void AlVacio(Herramienta h)
+    {
+        if (h.datos != null && h.datos.sonidoVacio != null) return;
+        Sonar(vacio, 0.8f);
+    }
 
     void AlCambiarMunicion(Herramienta h)
     {

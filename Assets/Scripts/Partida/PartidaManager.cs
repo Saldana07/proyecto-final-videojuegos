@@ -57,18 +57,33 @@ public class PartidaManager : MonoBehaviour
     public ResultadoPartida Resultado { get; private set; }
     public float Velocidad { get; private set; } = 1f;   // F4 en depuración
 
-    // Escena de apertura (GDD 2.1): viñetas antes de la pantalla de reglas. Se ve una vez por sesión.
+    // Día de la semana que se juega (0 = lunes). En la intro sigue a Semana (Carlos), que se puede
+    // cambiar desde la selección de herramientas; al empezar queda fijo, así los resultados hablan
+    // del día jugado aunque Semana ya haya avanzado al siguiente.
+    public int Dia => diaAlEmpezar >= 0 ? diaAlEmpezar : Semana.Dia;
+    public string NombreDia => Semana.Nombre(Dia);
+    public HistoriaDia HistoriaHoy => Cfg.HistoriaDe(Dia);
+    int diaAlEmpezar = -1;
+
+    // Historia del día (GDD 2.1): viñetas antes de la pantalla de reglas. Se ven una vez por día.
     public int PasoHistoria { get; private set; }
-    public int TotalHistoria => Cfg.historiaApertura != null ? Cfg.historiaApertura.Length : 0;
-    public bool EnHistoria => Estado == EstadoPartida.Intro && PasoHistoria < TotalHistoria;
-    public string TextoHistoria => EnHistoria ? Cfg.historiaApertura[PasoHistoria] : "";
+    public int TotalHistoria => HistoriaHoy != null && HistoriaHoy.vinetas != null ? HistoriaHoy.vinetas.Length : 0;
+    public bool EnHistoria => Estado == EstadoPartida.Intro && !EnTitulo && PasoHistoria < TotalHistoria;
+    // Flujo de la intro: título (JUGAR / GUÍA / OPCIONES) → historia del día → preparación
+    // (elegir herramientas y ¡A LA FILA!) → partida. El título sale una vez por sesión.
+    public bool EnTitulo { get; private set; }
+    public bool EnPreparacion => Estado == EstadoPartida.Intro && !EnTitulo && !EnHistoria;
+    // Lo pone el HUD mientras hay un menú emergente (guía, opciones): las teclas no avanzan detrás.
+    public bool MenuEmergente { get; set; }
+    static bool tituloVisto;
+    public string TextoHistoria => EnHistoria ? HistoriaHoy.vinetas[PasoHistoria] : "";
     public event Action HistoriaCambiada;
-    static bool historiaVista;
+    static int diaHistoriaVista = -1;
     CamaraIsometrica camIso;
     Transform foco;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ReiniciarEstatico() => historiaVista = false;   // también sin recarga de dominio en el editor
+    static void ReiniciarEstatico() { diaHistoriaVista = -1; tituloVisto = false; }   // también sin recarga de dominio en el editor
 
     public PartidaConfig Cfg => config != null ? config : (configPorDefecto ??= ScriptableObject.CreateInstance<PartidaConfig>());
     public float Progreso => Mathf.Clamp01(Segundos / Mathf.Max(1f, Cfg.duracion));
@@ -78,6 +93,9 @@ public class PartidaManager : MonoBehaviour
     public int PuestoJugador => (fila != null ? fila.puestoJugador + 1 : 11) + Cfg.personasMasAdelante;
     // Hora (en minutos del día) en que se serviría el almuerzo con los infiltrados de ahora.
     public float MinutoServidoEstimado => Cfg.minutoFin + Puntaje.MinutosAlmuerzo(PuestoJugador, Stats.infiltradosDelante, Cfg.minutosPorPersona);
+    public Transform Jugador => jugador != null ? jugador.transform : null;
+    // Lo que se puede gastar en aliados: lo guardado de días anteriores más lo ganado hoy.
+    public int DignidadDisponible => Semana.Dignidad + Mathf.Max(0, Stats.dignidad);
 
     public event Action<EstadoPartida> EstadoCambiado;
     public event Action<EventoPartida, Estudiante, string> Evento;   // texto corto para el aviso
@@ -87,7 +105,14 @@ public class PartidaManager : MonoBehaviour
     JugadorIsometrico jugador;
     CinturonHerramientas cinturon;
 
-    void Awake() => Inicializar();
+    void Awake()
+    {
+        Inicializar();
+        // Aliados (Q), estilo visual y modelo del protagonista: se agregan solos para no tener que tocar la escena.
+        if (GetComponent<AliadosPartida>() == null) gameObject.AddComponent<AliadosPartida>();
+        if (GetComponent<EstiloVisual>() == null) gameObject.AddComponent<EstiloVisual>();
+        if (jugador != null && jugador.GetComponent<ModeloJugador>() == null) jugador.gameObject.AddComponent<ModeloJugador>();
+    }
 
     // Público para poder inicializarlo fuera de Play (pruebas).
     public void Inicializar()
@@ -139,9 +164,22 @@ public class PartidaManager : MonoBehaviour
 
     void Start()
     {
-        if (saltarIntro || historiaVista) PasoHistoria = TotalHistoria;
+        if (saltarIntro || diaHistoriaVista == Dia) PasoHistoria = TotalHistoria;
         if (saltarIntro) { Empezar(); return; }
+        EnTitulo = !tituloVisto;
+        if (EnTitulo) { HistoriaCambiada?.Invoke(); return; }
         if (EnHistoria) IniciarHistoria();
+        else HistoriaCambiada?.Invoke();
+    }
+
+    // Botón JUGAR del título (o Enter).
+    public void SalirTitulo()
+    {
+        if (!EnTitulo) return;
+        EnTitulo = false;
+        tituloVisto = true;
+        if (EnHistoria) IniciarHistoria();
+        else HistoriaCambiada?.Invoke();
     }
 
     // =============================== Flujo ===============================
@@ -152,15 +190,18 @@ public class PartidaManager : MonoBehaviour
         switch (Estado)
         {
             case EstadoPartida.Intro:
-                bool avanzar = Pulso(kb?.enterKey) || Pulso(kb?.spaceKey) || Pulso(kb?.numpadEnterKey) ||
-                               (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !SobreUI());
-                if (EnHistoria)
+                if (MenuEmergente) { MoverFoco(); break; }
+                bool tecla = Pulso(kb?.enterKey) || Pulso(kb?.spaceKey) || Pulso(kb?.numpadEnterKey);
+                bool clic = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !SobreUI();
+                if (EnTitulo) { if (tecla) SalirTitulo(); }
+                else if (EnHistoria)
                 {
                     if (Pulso(kb?.escapeKey)) TerminarHistoria();
-                    else if (avanzar) AvanzarHistoria();
+                    else if (tecla || clic) AvanzarHistoria();
                     MoverFoco();
                 }
-                else if (avanzar) Empezar();
+                // Preparación: solo Enter o el botón ¡A LA FILA! (un clic suelto no empieza mientras eliges).
+                else if (tecla) Empezar();
                 break;
 
             case EstadoPartida.Jugando:
@@ -171,6 +212,7 @@ public class PartidaManager : MonoBehaviour
                 break;
 
             case EstadoPartida.Pausa:
+                if (MenuEmergente) break;
                 if (Pulso(kb?.escapeKey) || Pulso(kb?.pKey) || Pulso(kb?.enterKey)) Pausar(false);
                 else if (Pulso(kb?.rKey)) Reiniciar();
                 break;
@@ -223,7 +265,7 @@ public class PartidaManager : MonoBehaviour
     public void TerminarHistoria()
     {
         PasoHistoria = TotalHistoria;
-        historiaVista = true;
+        diaHistoriaVista = Dia;
         if (camIso != null && jugador != null)
         {
             camIso.objetivo = jugador.transform;
@@ -233,16 +275,16 @@ public class PartidaManager : MonoBehaviour
         HistoriaCambiada?.Invoke();
     }
 
-    // La cámara recorre la fila: tu puesto, la puerta, la zona caliente, tu puesto y tú.
+    // La cámara recorre la fila (tu puesto, la puerta, la zona caliente...) y en la última viñeta llega a ti.
     Vector3 PuntoFoco(int paso)
     {
-        if (fila == null) return jugador != null ? jugador.transform.position : Vector3.zero;
+        Vector3 tu = jugador != null ? jugador.transform.position : Vector3.zero;
+        if (fila == null || paso >= TotalHistoria - 1) return fila == null || jugador != null ? tu : fila.Posicion(fila.puestoJugador);
         int tuyo = Mathf.Clamp(fila.puestoJugador, 0, fila.Cantidad - 1);
-        switch (paso)
+        switch (paso % 3)
         {
             case 1: return fila.Posicion(0);
             case 2: return fila.Posicion(tuyo / 2);
-            case 4: return jugador != null ? jugador.transform.position : fila.Posicion(tuyo);
             default: return fila.Posicion(tuyo);
         }
     }
@@ -259,6 +301,7 @@ public class PartidaManager : MonoBehaviour
     public void Empezar()
     {
         if (Estado != EstadoPartida.Intro) return;
+        diaAlEmpezar = Semana.Dia;
         CambiarEstado(EstadoPartida.Jugando);
         Time.timeScale = Velocidad;
         // Un cuadro después: el mismo clic que empieza la partida no debe disparar una herramienta.
@@ -335,6 +378,30 @@ public class PartidaManager : MonoBehaviour
     {
         if (jugador != null) jugador.enabled = si;
         if (cinturon != null) cinturon.enabled = si;
+    }
+
+    // =============================== Aliados ===============================
+
+    // Gasta primero lo ganado hoy y luego lo guardado de días anteriores.
+    public void GastarDignidad(int costo)
+    {
+        int deHoy = Mathf.Min(costo, Mathf.Max(0, Stats.dignidad));
+        Stats.dignidad -= deHoy;
+        if (costo > deHoy) Semana.Dignidad -= costo - deHoy;
+        EstadisticasCambiadas?.Invoke();
+    }
+
+    // El vigilante calma el Escándalo.
+    public void ConsumirEscandalo()
+    {
+        Escandalo = 0f;
+        EstadisticasCambiadas?.Invoke();
+    }
+
+    // Con el menú de aliados abierto, 1–4 no cambian de herramienta.
+    public void BloquearHerramientas(bool bloquear)
+    {
+        if (cinturon != null && Estado == EstadoPartida.Jugando) cinturon.enabled = !bloquear;
     }
 
     void Depuracion(Keyboard kb)

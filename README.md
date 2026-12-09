@@ -39,6 +39,10 @@ Todo el mérito del modelado le corresponde a su autor. Muchas gracias a Cristia
 - Se cambiaron los colores de los materiales (concreto, ladrillo, metal y vidrio) y se agregaron colisiones.
 - Se añadió un suelo de césped alrededor del edificio.
 
+## Créditos de la fuente
+
+La interfaz usa **Anton** (The Anton Project Authors), con licencia SIL Open Font License 1.1: `Assets/Resources/Estilo/Anton.ttf` y su licencia en `Anton-OFL.txt`.
+
 ## Créditos de audio
 
 El sonido ambiente de la plazoleta (`Assets/Audio/Ambiente.wav`) **no es de autoría propia**:
@@ -71,7 +75,8 @@ El resto de los sonidos de `Assets/Audio` son sintetizados por el equipo.
 | Mouse | Apuntar (el personaje mira al punto del piso) |
 | Clic izquierdo | Usar herramienta |
 | Clic derecho | Poner conos sobre el hueco que señala el mouse |
-| 1–3 / rueda | Cambiar entre las 3 herramientas elegidas |
+| 1–3 / rueda | Sacar una de las 3 herramientas elegidas; la misma tecla la guarda (manos libres). Se empieza con las manos libres: sin herramienta el clic no hace nada y el personaje mira hacia donde camina |
+| Q, luego 1–4 | Menú de aliados: contratar Sapo, vendedor de tinto, chismoso o vigilante |
 | Esc / P | Pausa |
 
 ## Estructura del proyecto
@@ -102,8 +107,8 @@ Implementa la parte de Carlos del reparto del GDD (sección 14.3): el jugador co
 
 | Herramienta | Tecla | Qué hace | Recarga / munición | Riesgo | Se desbloquea |
 |---|---|---|---|---|---|
-| **Botella de agua** | ranura | Chorro de 3 m (`SphereCast`). Expulsa a quien es débil al agua (Artes) y frena 1 s al resto | 6 cargas; se rellena en el bebedero | Mojar a un inocente: −15 Paciencia | Lunes |
-| **Megáfono** | ranura | Cono de 5 m y 45° (`OverlapSphere` + ángulo). +60 Vergüenza a todos los del cono | 10 s | El cono puede atrapar inocentes | Lunes |
+| **Globos de agua** | ranura | Se lanza en arco hasta donde apunta el mouse (máx. 6 m, se ve la trayectoria) y revienta con lo primero que toca; moja a todos en 0,9 m. Expulsa a quien es débil al agua (Artes) y frena 1 s al resto | 6 globos; se rellenan en el bebedero | Mojar a un inocente: −15 Paciencia | Lunes |
+| **Grito** (antes megáfono) | ranura | "¡Hey, se quiere colar!": cono de 5 m y 45° (`OverlapSphere` + ángulo). +60 Vergüenza a todos los del cono. El alcanzado primero lo capta: se queda quieto mirándote (0,9 s, `ConfigEstudiantes.segundosReaccionGrito`) y luego se va o sigue | 10 s | El cono puede atrapar inocentes | Lunes |
 | **Silbato** | ranura | Área de 2 m alrededor del jugador. Detiene 2 s a todos, +20 Vergüenza y rompe tratos de cómplice | 8 s | Ninguno: no resta Paciencia | Martes |
 | **Cámara del celular** | ranura | Foto a 12 m (rayo largo; las paredes la tapan). +30 Vergüenza y marca **Evidencia**: el colado va 50 % más lento y Derecho ya no puede argumentar | 12 s | Ninguno: fotografiar a un inocente solo gasta la recarga | Miércoles |
 | **Conos y cinta** | ranura o **clic derecho** | Cierran 15 s el hueco de la fila más cercano al mouse; ningún colado lo puede reservar | 3 por partida | Ninguno | Jueves |
@@ -117,12 +122,12 @@ Implementa la parte de Carlos del reparto del GDD (sección 14.3): el jugador co
 | Herramienta | Mejora 1 | Mejora 2 |
 |---|---|---|
 | Agua | Agua a presión: +2 m (40) | Botella grande: +3 cargas (30) |
-| Megáfono | Megáfono con eco: cono +20° (50) | Pilas nuevas: recarga −3 s (40) |
+| Grito | Grito con eco: cono +20° (50) | Garganta fresca: recarga −3 s (40) |
 | Silbato | Silbato de árbitro: +1 m (30) | Buenos pulmones: recarga −3 s (30) |
 | Cámara | Cámara con flash: aturde 1 s (50) | Zoom: +6 m (30) |
 | Conos | Conos reforzados: 25 s (40) | Un cono más (40) |
 
-**Juice** (GDD 8: "cada uso exitoso debe tener respuesta inmediata y exagerada"): chispas del color de la herramienta sobre cada estudiante alcanzado y sacudida de cámara; salpicadura del agua; ondas del megáfono y del silbato; flash de pantalla de la cámara; los conos aparecen con rebote. Cada herramienta trae su sonido sintetizado (`Assets/Audio/Silbato`, `Camara`, `Conos`); el agua y el megáfono los pone `AudioPartida`.
+**Juice** (GDD 8: "cada uso exitoso debe tener respuesta inmediata y exagerada"): chispas del color de la herramienta sobre cada estudiante alcanzado y sacudida de cámara; splash, gotas y charco del globo de agua; ondas del grito y del silbato; flash de pantalla de la cámara; los conos aparecen con rebote. Cada herramienta trae su sonido en su `HerramientaData` (`Assets/Audio/Silbato`, `Camara`, `Conos`, `Grito`, `LanzarGlobo` y `Splash` al reventar el globo).
 
 ### Scripts
 
@@ -138,7 +143,8 @@ Implementa la parte de Carlos del reparto del GDD (sección 14.3): el jugador co
 | `Scripts/Herramientas/HerramientaData.cs` | ScriptableObject con alcance, cono, recarga, munición, Vergüenza, freno, Evidencia, día de desbloqueo, sonidos y mejoras |
 | `Scripts/Herramientas/Herramienta.cs` | Clase base: recarga, munición, congelar (Derecho), mejoras, eventos para el HUD y el audio |
 | `Scripts/Herramientas/BotellaAgua.cs` | Agua |
-| `Scripts/Herramientas/Megafono.cs` | Megáfono |
+| `Scripts/Herramientas/Megafono.cs` | Grito (la clase conserva el nombre) |
+| `Scripts/Herramientas/GloboAgua.cs` | El globo en vuelo (arco, choque) y el charco que deja; `BotellaAgua.cs` lanza, dibuja la trayectoria y aplica la salpicadura |
 | `Scripts/Herramientas/Silbato.cs` | Silbato |
 | `Scripts/Herramientas/CamaraCelular.cs` | Cámara del celular |
 | `Scripts/Herramientas/Conos.cs` | Conos y cinta (y `ConosColocados`, que los quita cuando la fila suelta el hueco) |
@@ -231,10 +237,15 @@ Implementa la parte de Héctor del reparto del GDD (sección 14.3): el GameManag
 | `Scripts/Partida/PartidaManager.cs` | GameManager: intro → jugando → pausa → terminada. Reloj de 240 s, fases, Paciencia, Escándalo, Dignidad, derrota y timbre. Escucha los eventos del `Estudiante` (contrato 14.4) y le da el reloj al spawner de Saldaña |
 | `Scripts/Partida/PartidaConfig.cs` | ScriptableObject con todo el balance de la partida (`Assets/Datos/Partida/PartidaConfig`) |
 | `Scripts/Partida/Puntaje.cs` | Fórmulas del GDD 10: Efectividad, rango, bono de Dignidad, hora de almuerzo |
-| `Scripts/Partida/HUDPartida.cs` | HUD (reloj, barras, contadores, herramientas con recarga circular, Vergüenza e Intento sobre cada colado, flechas a colados fuera de pantalla, avisos) y pantallas de inicio, pausa y resultados |
-| `Scripts/Partida/UIFabrica.cs` | Arma la interfaz en código (uGUI), sin prefabs que choquen en Git |
+| `Scripts/Partida/HUDPartida.cs` | HUD (reloj, barras, contadores, herramientas con recarga circular, Vergüenza e Intento sobre cada colado, flechas a colados fuera de pantalla, avisos, menú de aliados) y pantallas de inicio, pausa y resultados |
+| `Scripts/Partida/AliadosPartida.cs` | Aliados de la fila (GDD 9): menú con Q, se pagan con Dignidad. El `PartidaManager` lo agrega solo al empezar |
+| `Scripts/Partida/UIFabrica.cs` | Arma la interfaz en código (uGUI), sin prefabs que choquen en Git. Estilo tipo Fortnite: fuente Anton con contorno, paneles azules redondeados e inclinados (`Sesgo`), barras segmentadas, botones con relieve que crecen con el mouse, fondo de menú azul → morado e íconos dibujados en código |
 | `Scripts/Partida/AudioPartida.cs` | Sonidos en 2D: agua, megáfono, relleno, sin munición, expulsado, falso positivo, colado y timbre (el silbato, la cámara y los conos traen su sonido en su `HerramientaData`) |
 | `Scripts/Partida/AmbientePartida.cs` | Ambiente de la plazoleta en loop: sube con el avance de la partida, baja en la pausa y se apaga con el timbre |
+| `Scripts/Partida/EstiloVisual.cs` | Estilo visual tipo Fortnite (PBR estilizado): sol cálido, cielo azul, posproceso (ACES, saturación, bloom, sombras frías) y el shader de personajes |
+| `Resources/Estilo/PersonajeEstilizado.shader` | Shader de personajes: colores vivos, pies más oscuros, luz suave, sombras azuladas y contorno iluminado (rim light) |
+| `Scripts/Partida/ModeloJugador.cs` | Modelo 3D del protagonista (24 mil triángulos) en lugar de la cápsula. Usa el modelo con esqueleto de Mixamo (`Resources/Jugador/Mixamo`); si no está, el modelo quieto que se balancea al caminar |
+| `Scripts/Partida/AnimacionJugador.cs` | Animaciones de Mixamo mezcladas con un PlayableGraph: quieto, caminar y correr según la velocidad y en cuatro direcciones respecto a donde apunta (`CaminarAtras`, `CaminarIzquierda`, `CaminarDerecha` y lo mismo con `Correr`; si falta una, atrás va en reversa); lanzar con los globos de agua (el globo sale de la mano a los 0,25 s) y gritar con el grito y el silbato (de la cintura para arriba); con la derrota grita y se sienta |
 | `Scripts/Partida/MarcadoresFila.cs` | Arte de la fila: zona caliente pintada en el piso, "TU PUESTO #40" y la puerta del restaurante |
 | `Scripts/Partida/MedidorRendimiento.cs` | FPS en pantalla (F3) e informe `Logs/rendimiento_*.txt` al terminar cada partida |
 | `Scripts/Partida/TelemetriaPartida.cs` | Telemetría CSV del GDD: `Logs/telemetria_*.csv` con cada cambio de estado e impacto |
@@ -244,7 +255,7 @@ Los sonidos de `Assets/Audio` son sintetizados por nosotros, salvo el ambiente d
 ### Cómo probarlo
 
 1. Abre `Assets/Scenes/Escena_Juego.unity` (la escena de Saldaña, que ya trae lo de Carlos, más el grupo `Partida (Héctor)`).
-2. Dale **Play**. Clic o Enter para empezar.
+2. Dale **Play**. Sale el **título** (Jugar · Guía / Facultades · Opciones). Jugar (o Enter) pasa a la **historia del día** (clic o Enter avanza, Esc salta) y luego a la **preparación**: eliges hasta 3 herramientas en las tarjetas y das **¡A la fila!** (o Enter). El título sale una vez por sesión; al reiniciar se vuelve directo a la preparación.
 
 | Entrada | Acción |
 |---|---|
@@ -255,14 +266,43 @@ Los sonidos de `Assets/Audio` son sintetizados por nosotros, salvo el ambiente d
 | F5 *(depuración)* | Terminar la partida ya (timbre) |
 | F6 / F7 *(depuración)* | Usar la herramienta actual contra el colado / el inocente más cercano (si está a tiro) |
 
-### Historia de apertura (GDD 2.1)
+### Pantallas e interfaz
 
-Tienes parcial a la 1:00 p. m. y para llegar comido debes **servirte antes de las 12:30**; eres el #40 de la fila y cada colado que entra delante te retrasa 30 s. Antes de la pantalla de reglas salen cinco viñetas mientras la cámara recorre la fila (clic o Enter avanza, Esc salta; solo se ven la primera vez de cada sesión). Durante la partida, bajo el reloj, el HUD muestra a qué hora te servirías (verde, amarillo o rojo según el límite), y los resultados dicen si llegaste a tiempo al parcial. Los textos de las viñetas y la hora límite están en `PartidaConfig` (`historiaApertura`, `minutoLimiteParcial`).
+- **Flujo**: título → historia del día → preparación → partida (con fundido). El HUD del juego (reloj, barras, estadísticas, herramientas) solo se ve jugando o en la pausa.
+- **Guía** (desde el título, la preparación): menú emergente con tres pestañas, *Objetivo*, *Facultades* (solo las que ya aparecieron; las de hoy marcadas NUEVA) y *Controles*.
+- **Opciones** (desde el título y la pausa): volumen general (se guarda), pantalla completa y mostrar FPS.
+- **Estilo**: paleta pizarra con acentos cálidos, contenedores con relieve (degradado, borde grueso más grueso abajo, bisel, sombra) e inclinación leve. Botón principal amarillo → naranja, secundario azul, peligro rojo. Ranuras de herramientas tipo Fortnite: común (gris azulado) y activa (azul), con ícono, tecla en un cuadrito oscuro y estado abajo.
+- **Íconos** de las herramientas en `Assets/Arte/Iconos` (asignados en cada `HerramientaData.icono`); las que no tienen ícono muestran su nombre.
+- **Cámara**: la sacudida de `CamaraIsometrica` se reinicia al entrar a Play (sin recarga de dominio quedaba activa cientos de segundos y la cámara se volvía loca).
+
+### Historia de la semana (GDD 2.1)
+
+Tienes parcial a la 1:00 p. m. y para llegar comido debes **servirte antes de las 12:30**; eres el #40 de la fila y cada colado que entra delante te retrasa 30 s.
+
+- **Al empezar cada día** salen sus viñetas mientras la cámara recorre la fila (clic o Enter avanza, Esc salta). Lunes: la premisa; martes: Administración vende puestos y llega el silbato; miércoles: Derecho exige pruebas y llega la cámara; jueves: Salud llega de afán y llegan los conos; viernes: el Rey del Colado. Cada día se ven una sola vez: si la fila te saca y repites el día, van directo a las reglas.
+- **En la pantalla de reglas** sale el día de hoy y solo las facultades que ya aparecieron (las de hoy, marcadas como NUEVA).
+- **Durante la partida** el reloj muestra el día y la fase, y debajo a qué hora te servirías (verde, amarillo o rojo según el límite). El colado fotografiado con la cámara lleva la marca EVIDENCIA.
+- **En los resultados** sale si llegaste a tiempo al parcial y la tarjeta de cierre del día (lo que descubriste y qué viene mañana).
+
+Los textos de cada día y la hora límite están en `PartidaConfig` (`historiaSemana`, `minutoLimiteParcial`).
+
+### Aliados (GDD 9)
+
+Durante la partida, **Q** abre el menú (arriba a la derecha, debajo de las estadísticas) y **1–4** contratan; mientras está abierto, esas teclas no cambian de herramienta. Se pagan con Dignidad: primero la ganada hoy y luego la guardada de días anteriores.
+
+| Aliado | Costo | Qué hace |
+|---|---|---|
+| Sapo | 30 | Se para al lado de la fila junto a ti y dura toda la partida (máx. 2). Pone un **!** verde sobre los colados a 4 m y avisa cuando el que llega es el que volvió del baño |
+| Vendedor de tinto | 20 | 15 s parqueado delante de ti: bloquea el paso (NavMeshObstacle) y los colados tienen que rodearlo |
+| Chismoso | 25 | 20 s: la Vergüenza que reciben los colados a 3,5 m sube 50 % más |
+| Vigilante | 80 | Solo con el Escándalo en 100 y una vez por partida: saca a los colados que se están metiendo a 6 m y deja el Escándalo en 0 |
+
+Costos, duraciones y radios están en `PartidaConfig` (sección *Aliados*). Para el chismoso y el vigilante el `Estudiante` de Saldaña tiene dos ganchos pequeños: `Estudiante.MultiplicadorVerguenza` y `LlegaElVigilante()`. Por ahora los aliados son figuras simples (cápsula o caja con su letrero).
 
 ### Reglas implementadas (GDD 6 y 10)
 
 - **Paciencia** empieza en 100: −15 por falso positivo, −5 por actuar sobre un Asegurado, +2 por expulsar a un colado que iba a la zona caliente. En 0 la fila **te saca a ti**: derrota.
-- **Escándalo** +10 por cada colado que se asegura en la zona caliente (el Vigilante queda para después del 30 %).
+- **Escándalo** +10 por cada colado que se asegura en la zona caliente. Lleno (100) permite llamar al Vigilante, que lo deja en 0.
 - **Dignidad** +10 por expulsado, +5 por desistido y el bono del rango al final (S 100, A 60, B 30, C 10).
 - **Efectividad** = frustrados / (frustrados + infiltrados) × 100 − 5 × falsos positivos. **Rango** S (≥ 95 % y 0 falsos positivos), A ≥ 85, B ≥ 70, C ≥ 50, D.
 - **Hora de almuerzo** = 0,5 min × (puesto + infiltrados delante). El protagonista es el #40 (puesto 11 de la fila + 29 que ya van adentro).

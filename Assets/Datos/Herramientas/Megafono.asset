@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Megafono
   m_EditorClassIdentifier: Assembly-CSharp::HerramientaData
   tipo: 1
-  nombre: "Meg\xE1fono"
-  icono: {fileID: 0}
+  nombre: Grito
+  icono: {fileID: 21300000, guid: 511169c6d712f07488a50c8bdd5bac1a, type: 3}
   color: {r: 1, g: 0.85, b: 0.2, a: 1}
   diaDesbloqueo: 0
   alcance: 5
@@ -33,15 +33,15 @@ MonoBehaviour:
   rompeTratos: 0
   marcaEvidencia: 0
   ralentizar: 0
-  sonidoUso: {fileID: 0}
+  sonidoUso: {fileID: 8300000, guid: b82e591cd76e44119c19fe981efa7fea, type: 3}
   sonidoVacio: {fileID: 0}
   sonidoRelleno: {fileID: 0}
   volumen: 1
   materialEfecto: {fileID: 2100000, guid: d42ac14090776ec47bfd6d3248441445, type: 2}
   efectoPrefab: {fileID: 0}
   mejoras:
-  - nombre: "Meg\xE1fono con eco"
-    descripcion: "Cono m\xE1s ancho (+20\xB0)"
+  - nombre: Grito con eco
+    descripcion: "Llega m\xE1s ancho (+20\xB0)"
     costo: 50
     alcance: 0
     apertura: 20
@@ -49,7 +49,7 @@ MonoBehaviour:
     municion: 0
     frenar: 0
     duracion: 0
-  - nombre: Pilas nuevas
+  - nombre: Garganta fresca
     descripcion: "Recarga 3 s m\xE1s r\xE1pido"
     costo: 40
     alcance: 0
