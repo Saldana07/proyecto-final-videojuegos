@@ -101,8 +101,10 @@ public class PartidaManager : MonoBehaviour
     void Awake()
     {
         Inicializar();
-        // Aliados (Q): se agregan solos para no tener que tocar la escena.
+        // Aliados (Q), estilo visual y modelo del protagonista: se agregan solos para no tener que tocar la escena.
         if (GetComponent<AliadosPartida>() == null) gameObject.AddComponent<AliadosPartida>();
+        if (GetComponent<EstiloVisual>() == null) gameObject.AddComponent<EstiloVisual>();
+        if (jugador != null && jugador.GetComponent<ModeloJugador>() == null) jugador.gameObject.AddComponent<ModeloJugador>();
     }
 
     // Público para poder inicializarlo fuera de Play (pruebas).
