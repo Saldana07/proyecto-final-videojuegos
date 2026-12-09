@@ -27,6 +27,8 @@ public class ConfigEstudiantes : ScriptableObject
 
     [Header("Salida")]
     public float velocidadHuida = 5f;
+    [Tooltip("Grito: segundos que se queda quieto mirando al protagonista antes de irse (o de seguir).")]
+    public float segundosReaccionGrito = 0.9f;
     [Tooltip("Segundos hasta desaparecer después de ser expulsado o desistir.")]
     public float segundosParaDesaparecer = 4f;
 

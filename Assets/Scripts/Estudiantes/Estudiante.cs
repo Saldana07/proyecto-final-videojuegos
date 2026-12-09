@@ -19,6 +19,7 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     public static event System.Action<Estudiante, EstadoEstudiante> OnCambioEstado; // telemetría / depuración
     public static event System.Action<Estudiante> OnArgumento;            // Derecho argumentó y congeló una herramienta (para el audio/HUD)
     public static event System.Action<Estudiante> OnTratoRoto;            // se expuso a un cómplice y su colado desistió
+    public static event System.Action<Estudiante, TipoHerramienta> OnResistio; // la herramienta no le hizo nada (Héctor: aviso "¡RESISTE!")
 
     [Header("Datos")]
     public FacultadData facultad;
@@ -253,15 +254,30 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         {
             // Administración (GDD 7.2): con agua "se va y vuelve a intentar".
             if (facultad.vuelveAIntentar && Estado != EstadoEstudiante.Merodeo) Retirarse();
-            return;                                                                             // no le hace nada
+            else
+            {
+                // No le hace nada, pero que se note: así el jugador aprende qué herramienta no sirve.
+                Decir(impacto.tipo == TipoHerramienta.Agua ? "¡Ni me mojó!" : "¡Ja! Ni me inmuto");
+                OnResistio?.Invoke(this, impacto.tipo);
+            }
+            return;
         }
-        if (facultad != null && impacto.tipo == facultad.counter) { Expulsar(impacto.origen); return; }
+        // Grito: primero lo capta (se queda quieto mirando quién gritó) y después reacciona.
+        float reaccion = impacto.tipo == TipoHerramienta.Megafono ? Cfg.segundosReaccionGrito : 0f;
+        if (facultad != null && impacto.tipo == facultad.counter) { Expulsar(impacto.origen, reaccion); return; }
         // El silbato rompe el trato aunque no sea el counter del colado.
         if (Trato != null && impacto.rompeTratos) { RomperTrato(); return; }
 
         float mult = MultiplicadorVerguenza != null ? MultiplicadorVerguenza(this) : 1f;
         Verguenza = Mathf.Min(100f, Verguenza + impacto.verguenza * mult);
-        if (Verguenza >= 100f) { Expulsar(impacto.origen); return; }
+        if (Verguenza >= 100f) { Expulsar(impacto.origen, reaccion); return; }
+        if (reaccion > 0f)
+        {
+            // No lo saca, pero se queda frío un momento: "¿yo?".
+            frenadoHasta = Mathf.Max(frenadoHasta, Time.time + reaccion * 0.7f);
+            Encarar(impacto.origen);
+            Decir("¿Yo?", reaccion);
+        }
         if (impacto.marcaEvidencia && !TieneEvidencia)
         {
             TieneEvidencia = true;
@@ -541,12 +557,44 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         claveEtiqueta = int.MinValue; // obliga a redibujar la etiqueta
     }
 
-    void Expulsar(Vector3 origen)
+    // reaccion > 0 (grito): se detiene, mira a quien gritó, dice su frase y solo entonces se va.
+    // Ya cuenta como expulsado desde el primer momento (puntos, HUD); solo la salida espera.
+    void Expulsar(Vector3 origen, float reaccion = 0f)
     {
-        if (facultad != null) Decir(facultad.frase);
+        StopAllCoroutines();   // p. ej. el Deslizar al hueco: ya no debe terminar en Asegurar
         CambiarEstado(EstadoEstudiante.Expulsado);
         OnExpulsado?.Invoke(this); // antes de Salir: Héctor aún puede leer Puesto y EnZonaCaliente
+        if (reaccion > 0f) { StartCoroutine(SalirTrasReaccion(origen, reaccion)); return; }
+        if (facultad != null) Decir(facultad.frase);
         Salir(origen, Cfg.velocidadHuida);
+    }
+
+    IEnumerator SalirTrasReaccion(Vector3 origen, float segundos)
+    {
+        if (agente.enabled && agente.isOnNavMesh) { agente.isStopped = true; agente.velocity = Vector3.zero; }
+        Decir("¡¿Eh?!", segundos * 0.5f);
+        bool dijoFrase = false;
+        for (float t = 0f; t < segundos; t += Time.deltaTime)
+        {
+            Encarar(origen, 540f * Time.deltaTime);
+            if (!dijoFrase && t >= segundos * 0.5f)
+            {
+                dijoFrase = true;
+                if (facultad != null) Decir(facultad.frase);
+            }
+            yield return null;
+        }
+        Salir(origen, Cfg.velocidadHuida);
+    }
+
+    // Gira hacia un punto (en el plano). gradosMax < 0: de una vez.
+    void Encarar(Vector3 punto, float gradosMax = -1f)
+    {
+        Vector3 hacia = punto - transform.position;
+        hacia.y = 0f;
+        if (hacia.sqrMagnitude < 0.01f) return;
+        Quaternion objetivo = Quaternion.LookRotation(hacia);
+        transform.rotation = gradosMax < 0f ? objetivo : Quaternion.RotateTowards(transform.rotation, objetivo, gradosMax);
     }
 
     void Desistir()
