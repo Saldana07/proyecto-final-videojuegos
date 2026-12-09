@@ -52,6 +52,9 @@ public class HUDPartida : MonoBehaviour
     readonly List<RectTransform> flechas = new List<RectTransform>();
     readonly List<Estudiante> colados = new List<Estudiante>();
     RectTransform capaMundo;
+    // Bebedero: flecha y letrero cuando a una herramienta se le acaba la munición.
+    RectTransform marcaBebedero, flechaBebedero;
+    Bebedero[] bebederos;
 
     // Avisos
     class Aviso { public RectTransform rt; public Text t; public Vector3 mundo; public float vida; }
@@ -168,6 +171,7 @@ public class HUDPartida : MonoBehaviour
         em.matchWidthOrHeight = 0.5f;
         raizMenus = (RectTransform)menusGo.transform;
 
+        ConstruirBebedero();
         ConstruirReloj();
         ConstruirBarras();
         ConstruirStats();
@@ -713,6 +717,7 @@ public class HUDPartida : MonoBehaviour
         ActualizarArriba(dt);
         ActualizarHerramientas();
         ActualizarColados();
+        ActualizarBebedero();
         ActualizarAliados();
         ActualizarAvisos(dt);
         if (verFps && medidor != null) txtFps.text = medidor.Resumen;
@@ -864,6 +869,64 @@ public class HUDPartida : MonoBehaviour
         }
         for (int i = nMarcas; i < marcas.Count; i++) if (marcas[i].rt.gameObject.activeSelf) marcas[i].rt.gameObject.SetActive(false);
         for (int i = nFlechas; i < flechas.Count; i++) if (flechas[i].gameObject.activeSelf) flechas[i].gameObject.SetActive(false);
+    }
+
+    // =============================== Bebedero ===============================
+
+    void ConstruirBebedero()
+    {
+        marcaBebedero = UIFabrica.Nodo("Bebedero", capaMundo, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 60f));
+        flechaBebedero = UIFabrica.Imagen(UIFabrica.Nodo("Flecha", marcaBebedero, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(56f, 56f)),
+            UIFabrica.AzulClaro, UIFabrica.Flecha).rectTransform;
+        UIFabrica.Titulo(UIFabrica.Nodo("Texto", marcaBebedero, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(300f, 34f)),
+            "¡BEBEDERO!", 28, UIFabrica.AzulClaro, TextAnchor.LowerCenter);
+        marcaBebedero.gameObject.SetActive(false);
+    }
+
+    // Sin globos: una flecha que rebota sobre el bebedero más cercano, o en el borde si no se ve.
+    void ActualizarBebedero()
+    {
+        bool falta = false;
+        if (cinturon != null && partida.Estado == EstadoPartida.Jugando)
+            foreach (var h in cinturon.Herramientas)
+                if (h != null && h.datos != null && h.UsaMunicion && !h.TieneMunicion && h.datos.segundosPorRelleno > 0f) { falta = true; break; }
+        Transform destino = falta ? BebederoCercano() : null;
+        if (destino == null || cam == null)
+        {
+            if (marcaBebedero.gameObject.activeSelf) marcaBebedero.gameObject.SetActive(false);
+            return;
+        }
+        if (!marcaBebedero.gameObject.activeSelf) marcaBebedero.gameObject.SetActive(true);
+        Vector3 sp = cam.WorldToScreenPoint(destino.position + Vector3.up * 2.2f);
+        bool dentro = sp.z > 0f && sp.x > 0f && sp.y > 0f && sp.x < Screen.width && sp.y < Screen.height;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(capaMundo, sp, null, out Vector2 local);
+        if (dentro)
+        {
+            marcaBebedero.anchoredPosition = local + Vector2.up * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f)) * 14f;
+            flechaBebedero.localRotation = Quaternion.Euler(0f, 0f, -90f);   // apunta hacia abajo, al bebedero
+            return;
+        }
+        Vector2 dir = sp.z < 0f ? -local : local;
+        if (dir.sqrMagnitude < 1f) dir = Vector2.up;
+        Vector2 mitad = raiz.rect.size * 0.5f - new Vector2(110f, 110f);
+        float k = Mathf.Min(mitad.x / Mathf.Max(0.001f, Mathf.Abs(dir.x)), mitad.y / Mathf.Max(0.001f, Mathf.Abs(dir.y)));
+        marcaBebedero.anchoredPosition = dir * k;
+        flechaBebedero.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+    }
+
+    Transform BebederoCercano()
+    {
+        if (bebederos == null || (bebederos.Length > 0 && bebederos[0] == null)) bebederos = FindObjectsByType<Bebedero>();
+        var j = partida.Jugador;
+        Transform mejor = null;
+        float d = float.MaxValue;
+        foreach (var b in bebederos)
+        {
+            if (b == null) continue;
+            float di = j != null ? (b.transform.position - j.position).sqrMagnitude : 0f;
+            if (di < d) { d = di; mejor = b.transform; }
+        }
+        return mejor;
     }
 
     Marca MarcaN(int i)
