@@ -47,7 +47,7 @@ public class HUDPartida : MonoBehaviour
     Text txtManos, txtActual;
 
     // Sobre los colados
-    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; public GameObject evidencia, sapo; }
+    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; public GameObject evidencia, sapo; public Text facultad; }
     readonly List<Marca> marcas = new List<Marca>();
     readonly List<RectTransform> flechas = new List<RectTransform>();
     readonly List<Estudiante> colados = new List<Estudiante>();
@@ -826,10 +826,20 @@ public class HUDPartida : MonoBehaviour
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(capaMundo, sp, null, out Vector2 local);
 
                 bool sapo = aliados != null && aliados.LoVeUnSapo(e.transform.position);
-                if (dentro && (e.Verguenza > 0.5f || e.Estado == EstadoEstudiante.Intento || e.TieneEvidencia || sapo))
+                // Con anillo se ve siempre, con el nombre de su facultad en su color: desde la cámara
+                // isométrica el accesorio (audífonos, maqueta...) es muy pequeño para reconocerlo.
+                if (dentro && (amenaza || e.Verguenza > 0.5f || e.TieneEvidencia || sapo))
                 {
                     var m = MarcaN(nMarcas++);
                     m.rt.anchoredPosition = local;
+                    bool conNombre = amenaza && e.facultad != null;
+                    if (m.facultad.gameObject.activeSelf != conNombre) m.facultad.gameObject.SetActive(conNombre);
+                    if (conNombre)
+                    {
+                        string nombre = e.facultad.nombre.ToUpperInvariant();
+                        if (m.facultad.text != nombre) m.facultad.text = nombre;
+                        m.facultad.color = e.facultad.colorAcento;
+                    }
                     m.verguenza.fillAmount = e.Verguenza / 100f;
                     bool intento = e.Estado == EstadoEstudiante.Intento;
                     if (m.filaIntento.activeSelf != intento) m.filaIntento.SetActive(intento);
@@ -868,7 +878,11 @@ public class HUDPartida : MonoBehaviour
             m.intento = UIFabrica.BarraSegmentada(f2, Rojo, 1);
             m.filaIntento = f2.gameObject;
             // Cámara de Carlos: el colado fotografiado ya no puede alegar (Derecho).
-            var ev = UIFabrica.Nodo("Evidencia", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(160f, 26f));
+            // Facultad del colado con anillo (SISTEMAS, ARTES...), en su color.
+            var fac = UIFabrica.Nodo("Facultad", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(220f, 30f));
+            m.facultad = UIFabrica.Titulo(fac, "", 24, Color.white, TextAnchor.LowerCenter);
+            m.facultad.gameObject.SetActive(false);
+            var ev = UIFabrica.Nodo("Evidencia", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(160f, 26f));
             UIFabrica.Texto(ev, "EVIDENCIA", 20, TextAnchor.LowerCenter, new Color(1f, 0.45f, 1f), FontStyle.Bold);
             m.evidencia = ev.gameObject;
             m.evidencia.SetActive(false);
