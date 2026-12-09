@@ -68,7 +68,14 @@ public class PartidaManager : MonoBehaviour
     // Historia del día (GDD 2.1): viñetas antes de la pantalla de reglas. Se ven una vez por día.
     public int PasoHistoria { get; private set; }
     public int TotalHistoria => HistoriaHoy != null && HistoriaHoy.vinetas != null ? HistoriaHoy.vinetas.Length : 0;
-    public bool EnHistoria => Estado == EstadoPartida.Intro && PasoHistoria < TotalHistoria;
+    public bool EnHistoria => Estado == EstadoPartida.Intro && !EnTitulo && PasoHistoria < TotalHistoria;
+    // Flujo de la intro: título (JUGAR / GUÍA / OPCIONES) → historia del día → preparación
+    // (elegir herramientas y ¡A LA FILA!) → partida. El título sale una vez por sesión.
+    public bool EnTitulo { get; private set; }
+    public bool EnPreparacion => Estado == EstadoPartida.Intro && !EnTitulo && !EnHistoria;
+    // Lo pone el HUD mientras hay un menú emergente (guía, opciones): las teclas no avanzan detrás.
+    public bool MenuEmergente { get; set; }
+    static bool tituloVisto;
     public string TextoHistoria => EnHistoria ? HistoriaHoy.vinetas[PasoHistoria] : "";
     public event Action HistoriaCambiada;
     static int diaHistoriaVista = -1;
@@ -76,7 +83,7 @@ public class PartidaManager : MonoBehaviour
     Transform foco;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ReiniciarEstatico() => diaHistoriaVista = -1;   // también sin recarga de dominio en el editor
+    static void ReiniciarEstatico() { diaHistoriaVista = -1; tituloVisto = false; }   // también sin recarga de dominio en el editor
 
     public PartidaConfig Cfg => config != null ? config : (configPorDefecto ??= ScriptableObject.CreateInstance<PartidaConfig>());
     public float Progreso => Mathf.Clamp01(Segundos / Mathf.Max(1f, Cfg.duracion));
@@ -159,7 +166,20 @@ public class PartidaManager : MonoBehaviour
     {
         if (saltarIntro || diaHistoriaVista == Dia) PasoHistoria = TotalHistoria;
         if (saltarIntro) { Empezar(); return; }
+        EnTitulo = !tituloVisto;
+        if (EnTitulo) { HistoriaCambiada?.Invoke(); return; }
         if (EnHistoria) IniciarHistoria();
+        else HistoriaCambiada?.Invoke();
+    }
+
+    // Botón JUGAR del título (o Enter).
+    public void SalirTitulo()
+    {
+        if (!EnTitulo) return;
+        EnTitulo = false;
+        tituloVisto = true;
+        if (EnHistoria) IniciarHistoria();
+        else HistoriaCambiada?.Invoke();
     }
 
     // =============================== Flujo ===============================
@@ -170,15 +190,18 @@ public class PartidaManager : MonoBehaviour
         switch (Estado)
         {
             case EstadoPartida.Intro:
-                bool avanzar = Pulso(kb?.enterKey) || Pulso(kb?.spaceKey) || Pulso(kb?.numpadEnterKey) ||
-                               (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !SobreUI());
-                if (EnHistoria)
+                if (MenuEmergente) { MoverFoco(); break; }
+                bool tecla = Pulso(kb?.enterKey) || Pulso(kb?.spaceKey) || Pulso(kb?.numpadEnterKey);
+                bool clic = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !SobreUI();
+                if (EnTitulo) { if (tecla) SalirTitulo(); }
+                else if (EnHistoria)
                 {
                     if (Pulso(kb?.escapeKey)) TerminarHistoria();
-                    else if (avanzar) AvanzarHistoria();
+                    else if (tecla || clic) AvanzarHistoria();
                     MoverFoco();
                 }
-                else if (avanzar) Empezar();
+                // Preparación: solo Enter o el botón ¡A LA FILA! (un clic suelto no empieza mientras eliges).
+                else if (tecla) Empezar();
                 break;
 
             case EstadoPartida.Jugando:
@@ -189,6 +212,7 @@ public class PartidaManager : MonoBehaviour
                 break;
 
             case EstadoPartida.Pausa:
+                if (MenuEmergente) break;
                 if (Pulso(kb?.escapeKey) || Pulso(kb?.pKey) || Pulso(kb?.enterKey)) Pausar(false);
                 else if (Pulso(kb?.rKey)) Reiniciar();
                 break;
