@@ -26,18 +26,33 @@ public class SeleccionHerramientas : MonoBehaviour
         if (cinturon == null) cinturon = FindAnyObjectByType<CinturonHerramientas>();
         if (cinturon != null) todas.AddRange(cinturon.Herramientas);
         ElegirPorDefecto();
-        if (partida != null) partida.EstadoCambiado += AlEstado;
+        if (partida != null)
+        {
+            partida.EstadoCambiado += AlEstado;
+            partida.HistoriaCambiada += AlCambiarHistoria;
+        }
     }
 
     void OnDestroy()
     {
-        if (partida != null) partida.EstadoCambiado -= AlEstado;
+        if (partida != null)
+        {
+            partida.EstadoCambiado -= AlEstado;
+            partida.HistoriaCambiada -= AlCambiarHistoria;
+        }
     }
 
     void Start()
     {
         Construir();
         AlEstado(partida != null ? partida.Estado : EstadoPartida.Intro);
+    }
+
+    // La selección aparece cuando termina la historia de apertura (Héctor), no encima de las viñetas.
+    void AlCambiarHistoria()
+    {
+        if (canvas != null && partida != null)
+            canvas.SetActive(partida.Estado == EstadoPartida.Intro && !partida.EnHistoria);
     }
 
     // Las primeras 3 desbloqueadas, en el orden del cinturón (agua, megáfono, silbato...).
@@ -51,7 +66,7 @@ public class SeleccionHerramientas : MonoBehaviour
 
     void AlEstado(EstadoPartida estado)
     {
-        if (canvas != null) canvas.SetActive(estado == EstadoPartida.Intro);
+        if (canvas != null) canvas.SetActive(estado == EstadoPartida.Intro && (partida == null || !partida.EnHistoria));
         // GDD 10.3: si la fila te expulsa se repite el día; si sobrevives al timbre, pasa al siguiente.
         if (estado == EstadoPartida.Terminada && partida != null && !partida.ModoPruebaRendimiento)
         {
