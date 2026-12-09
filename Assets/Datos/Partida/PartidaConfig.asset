@@ -25,4 +25,5 @@ MonoBehaviour:
   penalEfectividadPorFalso: 5
   minutosPorPersona: 0.5
   personasMasAdelante: 29
+  minutoLimiteParcial: 750
   teclasDeDepuracion: 1

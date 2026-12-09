@@ -71,7 +71,7 @@ public class HUDPartida : MonoBehaviour
     float fundidoAlfa;
     const string ClaveVolumen = "opciones_volumen";
     int diaReglas = -1;
-    Text finTitulo, finRango, finEfectividad, finCuerpo, finAlmuerzo, finHistoria;
+    Text finTitulo, finRango, finEfectividad, finCuerpo, finAlmuerzo, finHistoria, finBoton;
     Text txtFps;
     // Aliados
     RectTransform panelAliados;
@@ -420,7 +420,7 @@ public class HUDPartida : MonoBehaviour
                 break;
             default:
                 sb.Append(Titular("CONTROLES"));
-                sb.Append("WASD  ·  moverse\nMOUSE  ·  apuntar\nCLIC  ·  usar la herramienta\n1 – 3  ·  sacar una herramienta (otra vez: guardarla)\n");
+                sb.Append("WASD  ·  moverse\nMOUSE  ·  apuntar\nCLIC  ·  usar la herramienta\n1 – 3  ·  sacar una herramienta (otra vez: guardarla)\nV  ·  cambiar cámara (isométrica / al hombro)\n");
                 sb.Append("CLIC DERECHO  ·  poner conos\nQ  ·  aliados (se pagan con Dignidad)\nESC  ·  pausa\nF3  ·  ver FPS");
                 break;
         }
@@ -580,7 +580,8 @@ public class HUDPartida : MonoBehaviour
         finHistoria = UIFabrica.Texto(UIFabrica.Nodo("Cierre del día", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(1500f, 44f)),
             "", 26, TextAnchor.MiddleCenter, Color.white);
 
-        UIFabrica.Boton(t, "Jugar otra vez (R)", new Vector2(-240f, -380f), new Vector2(440f, 84f), Amarillo, () => partida.Reiniciar());
+        finBoton = UIFabrica.Boton(t, "Jugar otra vez (R)", new Vector2(-240f, -380f), new Vector2(440f, 84f), Amarillo, () => partida.Continuar())
+            .GetComponentInChildren<Text>();
         UIFabrica.Boton(t, "Salir", new Vector2(240f, -380f), new Vector2(440f, 84f), UIFabrica.Rojo, () => partida.Salir());
     }
 
@@ -1005,8 +1006,15 @@ public class HUDPartida : MonoBehaviour
         var r = partida.Resultado;
         var s = partida.Stats;
         if (r == null) return;
-        finTitulo.text = partida.Derrota ? "¡La fila se hartó y te sacaron!" : "¡Sonó el timbre de las 12:00!";
-        finTitulo.color = partida.Derrota ? Rojo : Amarillo;
+        bool completa = partida.SemanaCompletada;
+        finTitulo.text = partida.Derrota ? "¡La fila se hartó y te sacaron!"
+                       : completa ? "¡SEMANA COMPLETADA!"
+                       : "¡Sonó el timbre de las 12:00!";
+        finTitulo.color = partida.Derrota ? Rojo : completa ? Verde : Amarillo;
+        if (finBoton != null)
+            finBoton.text = partida.Derrota ? $"Repetir el {partida.NombreDia.ToLowerInvariant()} (R)"
+                          : completa ? "Nueva semana (R)"
+                          : $"Ir al {Semana.Nombre(partida.Dia + 1).ToLowerInvariant()} (R)";
         finRango.text = r.rango == Puntaje.RangoDerrota ? "X" : r.rango;
         finRango.color = Puntaje.ColorRango(r.rango);
         finEfectividad.text = partida.Derrota ? "Expulsado" : $"Efectividad {r.efectividad:0} %";
@@ -1034,7 +1042,7 @@ public class HUDPartida : MonoBehaviour
                 : $"Te serviste a las {hora} y {parcial}.";
         var historia = partida.HistoriaHoy;
         finHistoria.text = partida.Derrota
-            ? $"La fila te da otra oportunidad: mañana repites el {partida.NombreDia.ToLowerInvariant()}."
+            ? $"La fila te da otra oportunidad: repites el {partida.NombreDia.ToLowerInvariant()}."
             : historia != null ? historia.cierre : "";
     }
 }

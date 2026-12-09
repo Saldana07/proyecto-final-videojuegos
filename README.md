@@ -43,6 +43,12 @@ Todo el mérito del modelado le corresponde a su autor. Muchas gracias a Cristia
 
 La interfaz usa **Anton** (The Anton Project Authors), con licencia SIL Open Font License 1.1: `Assets/Resources/Estilo/Anton.ttf` y su licencia en `Anton-OFL.txt`.
 
+## Créditos de modelos y texturas de la plazoleta
+
+- **Estudiantes** (`Assets/Resources/Estudiantes/Skins`): modelos de [Grab3D](https://grab3d.com) (licencia CC0), reducidos a 9.000 triángulos y con esqueleto de [Mixamo](https://www.mixamo.com). Las variantes de color de ropa son del equipo.
+- **Calle, bebedero, arbusto y hierba** (`Assets/Resources/Decoracion`): modelos de [Grab3D](https://grab3d.com) (CC0), reducidos y con texturas a 1K.
+- **Textura de pasto** (`Assets/Resources/Decoracion/Texturas/Pasto.jpg`): `grasslight-big.jpg` de los ejemplos de [three.js](https://github.com/mrdoob/three.js/tree/dev/examples/textures/terrain) (licencia MIT), reducida a 1024 px.
+
 ## Créditos de audio
 
 El sonido ambiente de la plazoleta (`Assets/Audio/Ambiente.wav`) **no es de autoría propia**:

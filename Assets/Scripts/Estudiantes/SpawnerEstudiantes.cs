@@ -56,7 +56,7 @@ public class SpawnerEstudiantes : MonoBehaviour
     public float duracionPartida = 240f;
     [Tooltip("Segundos hasta el primer colado (para no esperar 12 s al probar).")]
     public float primeraLlegada = 3f;
-    [Tooltip("-1 = usar el día de la semana (Semana.Dia). 1–5 = forzar un día para probar (1 = lunes).")]
+    [Tooltip("-1 = usar el día de la semana (Semana.Dia). 1–3 = forzar un día para probar (1 = lunes, 2 = miércoles, 3 = viernes).")]
     public int diaPrueba = -1;
     [Tooltip("Probabilidad de que un colado sea de la facultad nueva del día (GDD 11: una novedad por día).")]
     [Range(0f, 1f)] public float probabilidadNovedad = 0.4f;
@@ -83,6 +83,14 @@ public class SpawnerEstudiantes : MonoBehaviour
     };
 
     void Reset() => fases = FasesGDD();
+
+    // Con "Enter Play Mode Options" el reloj de la partida anterior quedaría conectado.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ReiniciarEstaticos()
+    {
+        RelojExterno = null;
+        OnCambioFase = null;
+    }
 
     void Start()
     {

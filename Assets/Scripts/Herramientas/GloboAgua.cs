@@ -25,6 +25,18 @@ public class GloboAgua : MonoBehaviour
         var r = go.GetComponent<Renderer>();
         var mat = EstiloVisual.MaterialColor(botella.datos.color);
         if (mat != null) r.sharedMaterial = mat;
+        // Saldaña: un globo de verdad (gota con nudo) en vez de la esfera, del mismo color.
+        var modelo = DecoracionPlazoleta.ModeloCentrado("Globo", 1f, Vector3.zero);
+        if (modelo != null)
+        {
+            modelo.transform.SetParent(go.transform, false);   // hereda la escala y el bamboleo
+            foreach (var mr in modelo.GetComponentsInChildren<Renderer>())
+            {
+                if (mat != null) mr.sharedMaterial = mat;
+                mr.enabled = false;
+            }
+            r.forceRenderingOff = true;   // la esfera ya no se dibuja (el código sigue usando su Renderer)
+        }
         r.enabled = false;   // aparece cuando sale de la mano
 
         var g = go.AddComponent<GloboAgua>();
@@ -49,6 +61,7 @@ public class GloboAgua : MonoBehaviour
             altura = botella.AlturaArco(inicio, destino);
             duracion = botella.Duracion(inicio, destino);
             cuerpo.enabled = true;
+            foreach (var mr in GetComponentsInChildren<Renderer>()) mr.enabled = true;
             enVuelo = true;
         }
 

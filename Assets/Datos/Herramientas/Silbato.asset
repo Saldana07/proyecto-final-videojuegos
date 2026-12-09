@@ -16,7 +16,7 @@ MonoBehaviour:
   nombre: Silbato
   icono: {fileID: 21300000, guid: 7c68bf6c34ac6d2488d70c962ee42966, type: 3}
   color: {r: 0.35, g: 0.85, b: 1, a: 1}
-  diaDesbloqueo: 1
+  diaDesbloqueo: 9
   alcance: 2
   aperturaCono: 45
   radioRayo: 0.35

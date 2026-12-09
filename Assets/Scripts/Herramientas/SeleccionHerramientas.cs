@@ -25,7 +25,10 @@ public class SeleccionHerramientas : MonoBehaviour
     {
         if (partida == null) partida = FindAnyObjectByType<PartidaManager>();
         if (cinturon == null) cinturon = FindAnyObjectByType<CinturonHerramientas>();
-        if (cinturon != null) todas.AddRange(cinturon.Herramientas);
+        // Solo las de esta campaña: las recortadas (Silbato, Cámara) ni se muestran.
+        if (cinturon != null)
+            foreach (var h in cinturon.Herramientas)
+                if (h != null && Semana.EnCampana(h.datos)) todas.Add(h);
         ElegirPorDefecto();
         if (partida != null)
         {
@@ -79,7 +82,7 @@ public class SeleccionHerramientas : MonoBehaviour
             equipado = true;
             // En el orden del cinturón, no en el orden en que se hizo clic.
             var orden = todas.FindAll(h => elegidas.Contains(h));
-            foreach (var h in todas)
+            foreach (var h in cinturon.Herramientas)   // también apaga las recortadas
                 if (h != null) h.gameObject.SetActive(orden.Contains(h));
             cinturon.Equipar(orden);
         }

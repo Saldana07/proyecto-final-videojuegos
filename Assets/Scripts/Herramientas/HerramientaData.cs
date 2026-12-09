@@ -10,8 +10,8 @@ public class HerramientaData : ScriptableObject
     [Tooltip("Para el HUD de Héctor.")]
     public Sprite icono;
     public Color color = Color.white;
-    [Tooltip("Día de la semana en que se desbloquea (0 = lunes ... 4 = viernes). GDD 11.")]
-    [Range(0, 4)] public int diaDesbloqueo = 0;
+    [Tooltip("Día en que se desbloquea (0 = lunes, 1 = miércoles, 2 = viernes). 9 = fuera del juego (recortada).")]
+    [Range(0, 9)] public int diaDesbloqueo = 0;
 
     [Header("Alcance")]
     [Tooltip("Metros. Globos de agua: hasta dónde se lanzan (6). Grito: 5.")]

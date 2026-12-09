@@ -103,7 +103,9 @@ public class BotellaAgua : Herramienta
         pies = default;
         var cam = Camera.main;
         if (cam == null || Mouse.current == null) return false;
-        Ray rayo = cam.ScreenPointToRay(Mouse.current.position.ReadValue());
+        // Con la cámara al hombro el mouse está capturado: se apunta con la mira del centro.
+        Ray rayo = CamaraHombro.Activa ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
+                                       : cam.ScreenPointToRay(Mouse.current.position.ReadValue());
         int n = Physics.SphereCastNonAlloc(rayo, 0.3f, golpesMouse, 300f, datos.MascaraObjetivos, QueryTriggerInteraction.Collide);
         float mejor = float.MaxValue;
         bool hay = false;

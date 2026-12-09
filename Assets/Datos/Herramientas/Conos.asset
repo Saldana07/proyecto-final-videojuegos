@@ -16,7 +16,7 @@ MonoBehaviour:
   nombre: Conos y cinta
   icono: {fileID: 0}
   color: {r: 1, g: 0.45, b: 0.1, a: 1}
-  diaDesbloqueo: 3
+  diaDesbloqueo: 1
   alcance: 6
   aperturaCono: 45
   radioRayo: 1.5
