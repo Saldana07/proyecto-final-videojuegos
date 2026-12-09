@@ -39,7 +39,7 @@ public class HUDPartida : MonoBehaviour
     RectTransform barraHerramientas;
 
     // Sobre los colados
-    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; }
+    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; public GameObject evidencia; }
     readonly List<Marca> marcas = new List<Marca>();
     readonly List<RectTransform> flechas = new List<RectTransform>();
     readonly List<Estudiante> colados = new List<Estudiante>();
@@ -53,8 +53,9 @@ public class HUDPartida : MonoBehaviour
 
     // Pantallas
     GameObject panelIntro, panelPausa, panelFin, panelHistoria;
-    Text historiaTexto, historiaPaso;
-    Text finTitulo, finRango, finEfectividad, finCuerpo, finAlmuerzo;
+    Text historiaTexto, historiaPaso, diaIntro, reglas;
+    int diaReglas = -1;
+    Text finTitulo, finRango, finEfectividad, finCuerpo, finAlmuerzo, finHistoria;
     Text txtFps;
     bool verFps;
     readonly StringBuilder sb = new StringBuilder(256);
@@ -197,30 +198,12 @@ public class HUDPartida : MonoBehaviour
         UIFabrica.Texto(UIFabrica.Nodo("Subtítulo", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -195f), new Vector2(1400f, 50f)),
             "De 10:00 a 12:00 la fila del restaurante es un campo de batalla. Que se cuele la menor cantidad de gente.",
             28, TextAnchor.MiddleCenter, Tenue);
+        diaIntro = UIFabrica.Texto(UIFabrica.Nodo("Día", t, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -250f), new Vector2(1400f, 44f)),
+            "", 34, TextAnchor.MiddleCenter, Color.white, FontStyle.Bold);
 
-        sb.Clear();
-        var cfg = partida != null ? partida.Cfg : null;
-        if (cfg != null)
-            sb.Append("<b>Tu objetivo</b>\nServirte antes de las ").Append(Puntaje.Hora(cfg.minutoLimiteParcial))
-              .Append(" para llegar comido al parcial de la 1:00. Cada colado que se mete delante de ti te retrasa ")
-              .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s.\n\n");
-        sb.Append("<b>La regla de oro</b>\n");
-        sb.Append("Un colado solo es vulnerable mientras se mete: anillo <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">amarillo</color> (se acerca) o ");
-        sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Cuando ya quedó adentro, es intocable.\n\n");
-        sb.Append("<b>Cada facultad tiene su señal y su herramienta</b>\n");
-        var spawner = partida != null ? partida.spawner : null;
-        if (spawner != null && spawner.facultades != null)
-            foreach (var fac in spawner.facultades)
-            {
-                if (fac == null) continue;
-                sb.Append("• <color=#").Append(UIFabrica.Hex(fac.colorAcento)).Append("><b>").Append(fac.nombre).Append("</b></color>: ")
-                  .Append(fac.tell).Append(". Lo saca: <b>").Append(NombreHerramienta(fac.counter)).Append("</b>")
-                  .Append(" (no le hace nada: ").Append(NombreHerramienta(fac.resistencia)).Append(")\n");
-            }
-        sb.Append("• <b>Inocentes</b>: no tienen anillo. Si los atacas, la fila pierde la paciencia y te saca a ti.\n\n");
-        sb.Append("<b>Controles</b>   WASD moverse · Mouse apuntar · Clic usar · 1–3 herramientas elegidas · Clic derecho conos · Esc pausa · F3 FPS");
-        UIFabrica.Texto(UIFabrica.Nodo("Reglas", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(1300f, 480f)),
-            sb.ToString(), 28, TextAnchor.MiddleLeft, Color.white);
+        reglas = UIFabrica.Texto(UIFabrica.Nodo("Reglas", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -10f), new Vector2(1300f, 480f)),
+            "", 28, TextAnchor.MiddleLeft, Color.white);
+        ArmarReglas();
 
         var empezar = UIFabrica.Texto(UIFabrica.Nodo("Empezar", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 190f), new Vector2(1400f, 60f)),
             "Clic o Enter para empezar", 40, TextAnchor.MiddleCenter, Amarillo, FontStyle.Bold);
@@ -254,8 +237,39 @@ public class HUDPartida : MonoBehaviour
         if (partida.EnHistoria)
         {
             historiaTexto.text = partida.TextoHistoria;
-            historiaPaso.text = $"{partida.PasoHistoria + 1} / {partida.TotalHistoria}";
+            historiaPaso.text = $"{partida.NombreDia} · {partida.PasoHistoria + 1} / {partida.TotalHistoria}";
         }
+    }
+
+    // Reglas de la pantalla de inicio. Solo lista las facultades que ya aparecieron esta semana
+    // (las de hoy, marcadas como nuevas), así caben y no se adelanta lo que viene.
+    void ArmarReglas()
+    {
+        int dia = partida != null ? partida.Dia : 0;
+        diaReglas = dia;
+        sb.Clear();
+        var cfg = partida != null ? partida.Cfg : null;
+        if (cfg != null)
+            sb.Append("<b>Tu objetivo</b>\nServirte antes de las ").Append(Puntaje.Hora(cfg.minutoLimiteParcial))
+              .Append(" para llegar comido al parcial de la 1:00. Cada colado que se mete delante de ti te retrasa ")
+              .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s.\n\n");
+        sb.Append("<b>La regla de oro</b>\n");
+        sb.Append("Un colado solo es vulnerable mientras se mete: anillo <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">amarillo</color> (se acerca) o ");
+        sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Cuando ya quedó adentro, es intocable.\n\n");
+        sb.Append("<b>Cada facultad tiene su señal y su herramienta</b>\n");
+        var spawner = partida != null ? partida.spawner : null;
+        if (spawner != null && spawner.facultades != null)
+            foreach (var fac in spawner.facultades)
+            {
+                if (fac == null || fac.diaAparicion > dia + 1) continue;   // diaAparicion: 1 = lunes
+                sb.Append("• <color=#").Append(UIFabrica.Hex(fac.colorAcento)).Append("><b>").Append(fac.nombre).Append("</b></color>");
+                if (fac.diaAparicion == dia + 1 && dia > 0) sb.Append(" <color=#").Append(UIFabrica.Hex(Amarillo)).Append("><b>NUEVA</b></color>");
+                sb.Append(": ").Append(fac.tell).Append(". Lo saca: <b>").Append(NombreHerramienta(fac.counter)).Append("</b>")
+                  .Append(" · no le hace nada: ").Append(NombreHerramienta(fac.resistencia)).Append("\n");
+            }
+        sb.Append("• <b>Inocentes</b>: no tienen anillo. Si los atacas, la fila pierde la paciencia y te saca a ti.\n\n");
+        sb.Append("<b>Controles</b>   WASD moverse · Mouse apuntar · Clic usar · 1–3 herramientas elegidas · Clic derecho conos · Esc pausa · F3 FPS");
+        reglas.text = sb.ToString();
     }
 
     void ConstruirPausa()
@@ -293,6 +307,8 @@ public class HUDPartida : MonoBehaviour
 
         finAlmuerzo = UIFabrica.Texto(UIFabrica.Nodo("Almuerzo", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(1500f, 90f)),
             "", 34, TextAnchor.MiddleCenter, Amarillo, FontStyle.Italic);
+        finHistoria = UIFabrica.Texto(UIFabrica.Nodo("Cierre del día", t, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -305f), new Vector2(1500f, 44f)),
+            "", 28, TextAnchor.MiddleCenter, Color.white);
 
         UIFabrica.Boton(t, "Jugar otra vez (R)", new Vector2(-230f, -370f), new Vector2(420f, 80f), new Color(0.2f, 0.55f, 0.3f), () => partida.Reiniciar());
         UIFabrica.Boton(t, "Salir", new Vector2(230f, -370f), new Vector2(420f, 80f), new Color(0.5f, 0.2f, 0.2f), () => partida.Salir());
@@ -340,8 +356,8 @@ public class HUDPartida : MonoBehaviour
     {
         switch (t)
         {
-            case TipoHerramienta.Agua: return "agua [1]";
-            case TipoHerramienta.Megafono: return "megáfono [2]";
+            case TipoHerramienta.Agua: return "agua";
+            case TipoHerramienta.Megafono: return "megáfono";
             case TipoHerramienta.Silbato: return "silbato";
             case TipoHerramienta.Camara: return "cámara";
             default: return "conos";
@@ -372,7 +388,13 @@ public class HUDPartida : MonoBehaviour
     void ActualizarArriba(float dt)
     {
         reloj.text = partida.HoraTexto;
-        fase.text = partida.FaseActual + (partida.Velocidad > 1f ? $"   (x{partida.Velocidad:0})" : "");
+        fase.text = (string.IsNullOrEmpty(partida.FaseActual) ? partida.NombreDia : $"{partida.NombreDia} · {partida.FaseActual}")
+                    + (partida.Velocidad > 1f ? $"   (x{partida.Velocidad:0})" : "");
+        if (panelIntro.activeSelf)
+        {
+            diaIntro.text = $"Hoy es {partida.NombreDia.ToLowerInvariant()}";
+            if (partida.Dia != diaReglas) ArmarReglas();   // Carlos permite cambiar el día en la selección
+        }
         barraDia.fillAmount = partida.Progreso;
         float servido = partida.MinutoServidoEstimado;
         int limite = partida.Cfg.minutoLimiteParcial;
@@ -451,7 +473,7 @@ public class HUDPartida : MonoBehaviour
                 bool dentro = sp.z > 0f && sp.x > 0f && sp.y > 0f && sp.x < Screen.width && sp.y < Screen.height;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(capaMundo, sp, null, out Vector2 local);
 
-                if (dentro && (e.Verguenza > 0.5f || e.Estado == EstadoEstudiante.Intento))
+                if (dentro && (e.Verguenza > 0.5f || e.Estado == EstadoEstudiante.Intento || e.TieneEvidencia))
                 {
                     var m = MarcaN(nMarcas++);
                     m.rt.anchoredPosition = local;
@@ -459,6 +481,7 @@ public class HUDPartida : MonoBehaviour
                     bool intento = e.Estado == EstadoEstudiante.Intento;
                     if (m.filaIntento.activeSelf != intento) m.filaIntento.SetActive(intento);
                     m.intento.fillAmount = e.ProgresoIntento;
+                    if (m.evidencia.activeSelf != e.TieneEvidencia) m.evidencia.SetActive(e.TieneEvidencia);
                 }
                 else if (!dentro && amenaza)
                 {
@@ -492,6 +515,11 @@ public class HUDPartida : MonoBehaviour
             UIFabrica.Imagen(f2, new Color(0f, 0f, 0f, 0.6f));
             m.intento = UIFabrica.Barra(UIFabrica.Estirar(UIFabrica.Nodo("Intento", f2, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 1f), Rojo);
             m.filaIntento = f2.gameObject;
+            // Cámara de Carlos: el colado fotografiado ya no puede alegar (Derecho).
+            var ev = UIFabrica.Nodo("Evidencia", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(160f, 26f));
+            UIFabrica.Texto(ev, "EVIDENCIA", 20, TextAnchor.LowerCenter, new Color(1f, 0.45f, 1f), FontStyle.Bold);
+            m.evidencia = ev.gameObject;
+            m.evidencia.SetActive(false);
             marcas.Add(m);
         }
         var r = marcas[i];
@@ -630,6 +658,10 @@ public class HUDPartida : MonoBehaviour
             : r.minutosSinTi > r.minutosAlmuerzo + 0.01f
                 ? $"Te serviste a las {hora} y {parcial}. Sin ti habría sido a las {sinTi}"
                 : $"Te serviste a las {hora} y {parcial}.";
+        var historia = partida.HistoriaHoy;
+        finHistoria.text = partida.Derrota
+            ? $"La fila te da otra oportunidad: mañana repites el {partida.NombreDia.ToLowerInvariant()}."
+            : historia != null ? historia.cierre : "";
     }
 }
 
