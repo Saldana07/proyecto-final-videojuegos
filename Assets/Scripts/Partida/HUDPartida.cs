@@ -10,12 +10,14 @@ using UnityEngine.UI;
 //  · Arriba al centro: reloj 10:00 → 12:00 y fase.        · Arriba a la izquierda: Paciencia y Escándalo.
 //  · Arriba a la derecha: frustrados, infiltrados, Dignidad. · Abajo: herramientas con recarga circular.
 //  · Sobre cada colado: barra de Vergüenza y de Intento.   · Bordes: flechas hacia colados fuera de vista.
+//  · Debajo de las estadísticas: menú de aliados (Q) y "!" sobre los colados que ve un Sapo.
 // Todo se arma en código para no depender de prefabs. Solo lee al PartidaManager y al CinturonHerramientas.
 public class HUDPartida : MonoBehaviour
 {
     public PartidaManager partida;
     public CinturonHerramientas cinturon;
     public MedidorRendimiento medidor;
+    public AliadosPartida aliados;
 
     static readonly Color Panel = new Color(0.07f, 0.08f, 0.11f, 0.78f);
     static readonly Color Tenue = new Color(1f, 1f, 1f, 0.7f);
@@ -24,6 +26,7 @@ public class HUDPartida : MonoBehaviour
     static readonly Color Verde = new Color(0.35f, 0.85f, 0.4f);
     static readonly Color Morado = new Color(0.75f, 0.35f, 1f);
     static readonly Color Rosa = new Color(1f, 0.35f, 0.65f);
+    static readonly Color Gris = new Color(0.65f, 0.67f, 0.7f);   // texto apagado en rich text (sin alfa)
 
     RectTransform raiz;
     Camera cam;
@@ -39,7 +42,7 @@ public class HUDPartida : MonoBehaviour
     RectTransform barraHerramientas;
 
     // Sobre los colados
-    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; public GameObject evidencia; }
+    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; public GameObject evidencia, sapo; }
     readonly List<Marca> marcas = new List<Marca>();
     readonly List<RectTransform> flechas = new List<RectTransform>();
     readonly List<Estudiante> colados = new List<Estudiante>();
@@ -57,6 +60,9 @@ public class HUDPartida : MonoBehaviour
     int diaReglas = -1;
     Text finTitulo, finRango, finEfectividad, finCuerpo, finAlmuerzo, finHistoria;
     Text txtFps;
+    // Aliados
+    RectTransform panelAliados;
+    Text txtAliados;
     bool verFps;
     readonly StringBuilder sb = new StringBuilder(256);
 
@@ -65,6 +71,7 @@ public class HUDPartida : MonoBehaviour
         if (partida == null) partida = FindAnyObjectByType<PartidaManager>();
         if (cinturon == null) cinturon = FindAnyObjectByType<CinturonHerramientas>();
         if (medidor == null) medidor = FindAnyObjectByType<MedidorRendimiento>();
+        if (aliados == null) aliados = FindAnyObjectByType<AliadosPartida>();
         AsegurarEventSystem();
         Construir();
     }
@@ -78,6 +85,7 @@ public class HUDPartida : MonoBehaviour
             partida.HistoriaCambiada += AlCambiarHistoria;
             partida.Evento += AlEvento;
         }
+        if (aliados != null) aliados.Aviso += AlAvisoAliado;
     }
 
     void OnDisable()
@@ -89,6 +97,7 @@ public class HUDPartida : MonoBehaviour
             partida.HistoriaCambiada -= AlCambiarHistoria;
             partida.Evento -= AlEvento;
         }
+        if (aliados != null) aliados.Aviso -= AlAvisoAliado;
     }
 
     void Start() => AlEstado(partida != null ? partida.Estado : EstadoPartida.Jugando);
@@ -121,6 +130,7 @@ public class HUDPartida : MonoBehaviour
         ConstruirReloj();
         ConstruirBarras();
         ConstruirStats();
+        ConstruirAliados();
         barraHerramientas = UIFabrica.Nodo("Herramientas", raiz, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(600f, 120f));
 
         var b = UIFabrica.Nodo("Banner", raiz, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 220f), new Vector2(1400f, 120f));
@@ -178,6 +188,17 @@ public class HUDPartida : MonoBehaviour
         txtStats = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 14f),
             "", 24, TextAnchor.MiddleLeft, Color.white);
         txtStats.lineSpacing = 1.1f;
+    }
+
+    // Debajo de las estadísticas: cerrado es una pista ("Q · Aliados"), abierto es la lista.
+    void ConstruirAliados()
+    {
+        panelAliados = UIFabrica.Nodo("Aliados", raiz, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -156f), new Vector2(330f, 44f));
+        UIFabrica.Imagen(panelAliados, Panel);
+        txtAliados = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", panelAliados, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 12f),
+            "", 21, TextAnchor.UpperLeft, Color.white);
+        txtAliados.lineSpacing = 1.05f;
+        panelAliados.gameObject.SetActive(false);
     }
 
     GameObject Pantalla(string nombre, float alfa)
@@ -268,7 +289,7 @@ public class HUDPartida : MonoBehaviour
                   .Append(" · no le hace nada: ").Append(NombreHerramienta(fac.resistencia)).Append("\n");
             }
         sb.Append("• <b>Inocentes</b>: no tienen anillo. Si los atacas, la fila pierde la paciencia y te saca a ti.\n\n");
-        sb.Append("<b>Controles</b>   WASD moverse · Mouse apuntar · Clic usar · 1–3 herramientas elegidas · Clic derecho conos · Esc pausa · F3 FPS");
+        sb.Append("<b>Controles</b>   WASD moverse · Mouse apuntar · Clic usar · 1–3 herramientas elegidas · Clic derecho conos · Q aliados · Esc pausa · F3 FPS");
         reglas.text = sb.ToString();
     }
 
@@ -381,6 +402,7 @@ public class HUDPartida : MonoBehaviour
         ActualizarArriba(dt);
         ActualizarHerramientas();
         ActualizarColados();
+        ActualizarAliados();
         ActualizarAvisos(dt);
         if (verFps && medidor != null) txtFps.text = medidor.Resumen;
     }
@@ -473,7 +495,8 @@ public class HUDPartida : MonoBehaviour
                 bool dentro = sp.z > 0f && sp.x > 0f && sp.y > 0f && sp.x < Screen.width && sp.y < Screen.height;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(capaMundo, sp, null, out Vector2 local);
 
-                if (dentro && (e.Verguenza > 0.5f || e.Estado == EstadoEstudiante.Intento || e.TieneEvidencia))
+                bool sapo = aliados != null && aliados.LoVeUnSapo(e.transform.position);
+                if (dentro && (e.Verguenza > 0.5f || e.Estado == EstadoEstudiante.Intento || e.TieneEvidencia || sapo))
                 {
                     var m = MarcaN(nMarcas++);
                     m.rt.anchoredPosition = local;
@@ -482,6 +505,7 @@ public class HUDPartida : MonoBehaviour
                     if (m.filaIntento.activeSelf != intento) m.filaIntento.SetActive(intento);
                     m.intento.fillAmount = e.ProgresoIntento;
                     if (m.evidencia.activeSelf != e.TieneEvidencia) m.evidencia.SetActive(e.TieneEvidencia);
+                    if (m.sapo.activeSelf != sapo) m.sapo.SetActive(sapo);
                 }
                 else if (!dentro && amenaza)
                 {
@@ -520,6 +544,11 @@ public class HUDPartida : MonoBehaviour
             UIFabrica.Texto(ev, "EVIDENCIA", 20, TextAnchor.LowerCenter, new Color(1f, 0.45f, 1f), FontStyle.Bold);
             m.evidencia = ev.gameObject;
             m.evidencia.SetActive(false);
+            // Sapo (aliado): señala al colado que se acerca a su lado de la fila.
+            var sp = UIFabrica.Nodo("Sapo", m.rt, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(-4f, 8f), new Vector2(30f, 44f));
+            UIFabrica.Texto(sp, "!", 40, TextAnchor.MiddleCenter, Verde, FontStyle.Bold).gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            m.sapo = sp.gameObject;
+            m.sapo.SetActive(false);
             marcas.Add(m);
         }
         var r = marcas[i];
@@ -536,6 +565,58 @@ public class HUDPartida : MonoBehaviour
         if (!f.gameObject.activeSelf) f.gameObject.SetActive(true);
         return f;
     }
+
+    // =============================== Aliados ===============================
+
+    void ActualizarAliados()
+    {
+        bool ver = aliados != null && partida.Estado == EstadoPartida.Jugando;
+        if (panelAliados.gameObject.activeSelf != ver) panelAliados.gameObject.SetActive(ver);
+        if (!ver) return;
+
+        sb.Clear();
+        if (!aliados.MenuAbierto)
+        {
+            sb.Append("<b>Q</b>  Aliados   <color=#").Append(UIFabrica.Hex(Gris)).Append('>');
+            LineaActivos();
+            sb.Append("</color>");
+            panelAliados.sizeDelta = new Vector2(330f, 44f);
+        }
+        else
+        {
+            sb.Append("<b>Aliados</b>   Dignidad <b><color=#").Append(UIFabrica.Hex(Amarillo)).Append('>')
+              .Append(partida.DignidadDisponible).Append("</color></b>\n");
+            LineaAliado(1, TipoAliado.Sapo, "marca colados");
+            LineaAliado(2, TipoAliado.Vendedor, "tapa el paso");
+            LineaAliado(3, TipoAliado.Chismoso, "+50 % Vergüenza");
+            LineaAliado(4, TipoAliado.Vigilante, "con Escándalo 100");
+            sb.Append("<color=#").Append(UIFabrica.Hex(Gris)).Append(">Q cerrar</color>");
+            panelAliados.sizeDelta = new Vector2(330f, 264f);
+        }
+        txtAliados.text = sb.ToString();
+    }
+
+    void LineaAliado(int tecla, TipoAliado t, string que)
+    {
+        string motivo = aliados.Motivo(t);
+        Color c = motivo == null ? Color.white : Gris;
+        sb.Append("<color=#").Append(UIFabrica.Hex(c)).Append("><b>").Append(tecla).Append("</b> ")
+          .Append(AliadosPartida.Nombre(t)).Append("  <color=#").Append(UIFabrica.Hex(Amarillo)).Append('>')
+          .Append(aliados.Costo(t)).Append("</color>\n    <size=17>")
+          .Append(motivo ?? que).Append("</size></color>\n");
+    }
+
+    // Los aliados que siguen activos, sin armar strings nuevos cada cuadro.
+    void LineaActivos()
+    {
+        int sapos = aliados.Contar(TipoAliado.Sapo);
+        float v = aliados.SegundosRestantes(TipoAliado.Vendedor), ch = aliados.SegundosRestantes(TipoAliado.Chismoso);
+        if (sapos > 0) sb.Append("Sapo x").Append(sapos).Append("  ");
+        if (v > 0f) sb.Append("Tinto ").Append(Mathf.CeilToInt(v)).Append("s  ");
+        if (ch > 0f) sb.Append("Chisme ").Append(Mathf.CeilToInt(ch)).Append('s');
+    }
+
+    void AlAvisoAliado(string texto, bool ok) => Banner(texto, ok ? Verde : Rojo, ok ? 2f : 1.2f);
 
     // =============================== Avisos ===============================
 
