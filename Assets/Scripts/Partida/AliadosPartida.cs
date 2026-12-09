@@ -11,7 +11,8 @@ public enum TipoAliado { Sapo, Vendedor, Chismoso, Vigilante }
 //  · Sapo (toda la partida, máx. 2): marca con "!" a los colados que se acercan a su lado de la
 //    fila, aunque la fila tape la vista, y revela como inocente al que vuelve del baño.
 //  · Vendedor de tinto (15 s): se estaciona y bloquea el paso; los colados lo tienen que rodear.
-//  · Chismoso (20 s): la Vergüenza que reciben los colados a su alrededor sube 50 % más.
+//  · Chismoso (20 s): riega el chisme. A los colados con anillo que pasan cerca les sube la
+//    Vergüenza sola (hasta expulsarlos) y las herramientas les dan 50 % más. Sirve con cualquier herramienta.
 //  · Vigilante (1 vez, con Escándalo 50 o más): saca a los colados que se están metiendo cerca.
 // En la historia (GDD 2.1) son estudiantes de la fila que se unen a tu causa.
 public class AliadosPartida : MonoBehaviour
@@ -26,7 +27,8 @@ public class AliadosPartida : MonoBehaviour
     class Activo { public TipoAliado tipo; public GameObject go; public float hasta; }
     readonly List<Activo> activos = new List<Activo>();
     readonly HashSet<Estudiante> revelados = new HashSet<Estudiante>();
-    float proximaRevision;
+    float proximaRevision, proximoChisme;
+    readonly HashSet<Estudiante> chismeados = new HashSet<Estudiante>();
     bool avisoVigilante;
     static readonly Dictionary<Color, Material> materiales = new Dictionary<Color, Material>();
 
@@ -89,6 +91,13 @@ public class AliadosPartida : MonoBehaviour
             Aviso?.Invoke("¡La fila está que arde! Q y 4 para llamar al vigilante", true);
         }
 
+        if (Time.time >= proximoChisme && Contar(TipoAliado.Chismoso) > 0)
+        {
+            const float paso = 0.25f;
+            proximoChisme = Time.time + paso;
+            RegarChisme(paso);
+        }
+
         if (Time.time >= proximaRevision && Contar(TipoAliado.Sapo) > 0)
         {
             proximaRevision = Time.time + 0.25f;
@@ -106,6 +115,20 @@ public class AliadosPartida : MonoBehaviour
             bool cerca = LoVeUnSapo(e.transform.position);
             if (cerca && revelados.Add(e)) e.Decir("¡Viene del baño, es su puesto!", 2f);
             else if (!cerca) revelados.Remove(e);
+        }
+    }
+
+    // El chisme corre: los colados con anillo cerca del chismoso se van poniendo rojos.
+    void RegarChisme(float segundos)
+    {
+        chismeados.RemoveWhere(e => e == null);
+        Vector3 desde = transform.position;
+        foreach (var a in activos) if (a.tipo == TipoAliado.Chismoso && a.go != null) desde = a.go.transform.position;
+        foreach (var e in FindObjectsByType<Estudiante>())
+        {
+            if (e == null || !e.Vulnerable || !DentroDe(TipoAliado.Chismoso, e.transform.position, Cfg.radioChismoso)) continue;
+            if (chismeados.Add(e)) e.Decir("¡Todos me están mirando!");
+            e.SumarVerguenza(Cfg.verguenzaChismoso * segundos, desde);
         }
     }
 

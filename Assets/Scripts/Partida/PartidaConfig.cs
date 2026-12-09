@@ -52,6 +52,8 @@ public class PartidaConfig : ScriptableObject
     [Tooltip("Metros alrededor del chismoso en los que la Vergüenza sube más.")]
     public float radioChismoso = 3.5f;
     public float multiplicadorChismoso = 1.5f;
+    [Tooltip("Vergüenza por segundo que el chisme le sube a los colados con anillo cerca del chismoso (sin usar herramientas).")]
+    public float verguenzaChismoso = 35f;
     [Tooltip("Metros alrededor del vigilante en los que saca a los colados.")]
     public float radioVigilante = 6f;
 

@@ -85,7 +85,7 @@ public class HUDPartida : MonoBehaviour
     readonly Text[] aliNombre = new Text[4], aliCosto = new Text[4], aliDetalle = new Text[4];
     readonly Image[] aliTecla = new Image[4];
     static readonly TipoAliado[] OrdenAliados = { TipoAliado.Sapo, TipoAliado.Vendedor, TipoAliado.Chismoso, TipoAliado.Vigilante };
-    static readonly string[] QueHaceAliado = { "Marca a los colados cerca", "Tapa el paso 15 s", "+50 % de Vergüenza cerca", "Saca a los que se meten" };
+    static readonly string[] QueHaceAliado = { "Marca a los colados cerca", "Tapa el paso 15 s", "Avergüenza a los que se meten", "Saca a los que se meten" };
     const float AltoAliadosAbierto = 352f, AltoAliadosCerrado = 50f;
     bool verFps;
     readonly StringBuilder sb = new StringBuilder(256);

@@ -573,6 +573,15 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         else Desistir();
     }
 
+    // Aliados de Héctor: el chisme le sube la Vergüenza poco a poco (solo si tiene anillo).
+    // Al llegar a 100 lo expulsa, como cualquier herramienta.
+    public void SumarVerguenza(float cantidad, Vector3 desde)
+    {
+        if (!Vulnerable || cantidad <= 0f) return;
+        Verguenza = Mathf.Min(100f, Verguenza + cantidad);
+        if (Verguenza >= 100f) Expulsar(desde);
+    }
+
     // Aliados de Héctor: el vigilante saca al colado que se está metiendo. true si lo sacó.
     public bool LlegaElVigilante(Vector3 desde)
     {
