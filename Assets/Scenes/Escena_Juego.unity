@@ -2490,9 +2490,9 @@ MonoBehaviour:
   distancia: 35
   suavizado: 0.12
   edificio: {fileID: 5197055728076618619}
-  radioVision: 0.9
+  radioVision: 0.5
   alturaCorte: 2.6
-  radioCorte: 8
+  radioCorte: 4
   soloBajoTecho: 1
   conservarSombras: 0
   intervalo: 0.08

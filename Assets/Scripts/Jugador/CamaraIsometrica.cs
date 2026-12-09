@@ -4,8 +4,9 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 // Cámara isométrica que sigue al jugador y "vuelve invisible" el edificio que lo tapa:
-//  1. Lo que se cruza entre la cámara y el jugador (SphereCast hacia la cámara).
-//  2. Techos y pisos de arriba que quedan sobre el jugador (cuando está bajo techo).
+//  1. Lo que se cruza entre la cámara y el jugador (SphereCast hacia la cámara). Afuera solo se
+//     oculta lo que tapa el cuerpo y la cabeza a la vez: un alero que apenas tapa la cabeza se queda.
+//  2. Techos y pisos de arriba que quedan sobre el jugador (cuando está bajo techo), en un radio corto.
 // Las piezas ocultas siguen teniendo colisión; solo dejan de dibujarse.
 [RequireComponent(typeof(Camera))]
 public class CamaraIsometrica : MonoBehaviour
@@ -24,12 +25,12 @@ public class CamaraIsometrica : MonoBehaviour
     [Header("Edificio invisible")]
     [Tooltip("Raíz del edificio (si queda vacío se busca 'Edificio_Univalle').")]
     public Transform edificio;
-    [Tooltip("Radio del tubo entre cámara y jugador que se vuelve invisible.")]
-    public float radioVision = 0.9f;
+    [Tooltip("Radio del tubo entre cámara y jugador que se vuelve invisible. Más grande = se borran piezas que apenas rozan.")]
+    public float radioVision = 0.5f;
     [Tooltip("Lo que esté más arriba de esta altura sobre los pies del jugador y cerca de él se oculta.")]
     public float alturaCorte = 2.6f;
-    [Tooltip("Radio alrededor del jugador donde se ocultan techos y pisos de arriba.")]
-    public float radioCorte = 14f;
+    [Tooltip("Radio alrededor del jugador donde se ocultan techos y pisos de arriba (solo bajo techo).")]
+    public float radioCorte = 4f;
     [Tooltip("Héctor: los techos y pisos de arriba solo se ocultan si el jugador tiene un techo encima. " +
              "Sin esto, al caminar por la plazoleta el edificio se iba borrando por pedazos.")]
     public bool soloBajoTecho = true;
@@ -49,6 +50,8 @@ public class CamaraIsometrica : MonoBehaviour
     readonly HashSet<Renderer> ocultas = new();
     readonly HashSet<Renderer> nuevas = new();
     readonly Dictionary<Renderer, ShadowCastingMode> sombraOriginal = new();
+    readonly Dictionary<Renderer, int> alturasTapadas = new();
+    readonly HashSet<Renderer> tapanEstaAltura = new();
     Vector3 vel;
     float siguienteRevision;
 
@@ -139,11 +142,17 @@ public class CamaraIsometrica : MonoBehaviour
         nuevas.Clear();
         Vector3 pies = objetivo.position;
 
-        // 1. Todo lo que tapa la línea de visión (cuerpo y cabeza del jugador).
-        Vector3 haciaCamara = -transform.forward;
         int mascara = ~(Capas.MascaraJugador | Capas.MascaraEstudiante);
+        bool bajoTecho = !soloBajoTecho || BajoTecho(pies, mascara);
+
+        // 1. Lo que tapa la línea de visión (cuerpo y cabeza del jugador). Bajo techo basta con que
+        //    tape una de las dos alturas; afuera tiene que tapar las dos, así los aleros y bordes que
+        //    solo cubren la cabeza al acercarse al edificio no desaparecen.
+        Vector3 haciaCamara = -transform.forward;
+        alturasTapadas.Clear();
         foreach (var altura in AlturasVision)
         {
+            tapanEstaAltura.Clear();
             int n = Physics.SphereCastNonAlloc(pies + Vector3.up * altura, radioVision, haciaCamara, golpes, distancia, mascara, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
@@ -151,12 +160,16 @@ public class CamaraIsometrica : MonoBehaviour
                 if (h.distance <= 0f) continue;                    // ya tocaba al empezar (piso bajo los pies)
                 if (!rendererDe.TryGetValue(h.collider, out var r) || r == null) continue;   // solo piezas del edificio
                 if (r.bounds.max.y < pies.y + 0.3f) continue;      // pisos y andenes: nunca se ocultan
-                nuevas.Add(r);
+                if (!tapanEstaAltura.Add(r)) continue;             // una pieza con varios colliders cuenta una vez por altura
+                alturasTapadas.TryGetValue(r, out int veces);
+                alturasTapadas[r] = veces + 1;
             }
         }
+        int requeridas = bajoTecho ? 1 : AlturasVision.Length;
+        foreach (var kv in alturasTapadas)
+            if (kv.Value >= requeridas) nuevas.Add(kv.Key);
 
         // 2. Techos y pisos superiores cercanos (solo si el jugador está bajo techo).
-        bool bajoTecho = !soloBajoTecho || BajoTecho(pies, mascara);
         float corteY = bajoTecho ? pies.y + alturaCorte : float.MaxValue;
         float r2 = radioCorte * radioCorte;
         for (int i = 0; i < boundsPorAltura.Length; i++)
