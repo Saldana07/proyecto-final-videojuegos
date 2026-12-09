@@ -77,6 +77,8 @@ public class PartidaManager : MonoBehaviour
     public bool MenuEmergente { get; set; }
     static bool tituloVisto;
     public string TextoHistoria => EnHistoria ? HistoriaHoy.vinetas[PasoHistoria] : "";
+    // Imagen de la viñeta actual (historieta a pantalla completa) o null si ese día no tiene.
+    public Texture2D ImagenHistoria => EnHistoria ? HistoriaHoy.Imagen(PasoHistoria) : null;
     public event Action HistoriaCambiada;
     static int diaHistoriaVista = -1;
     CamaraIsometrica camIso;

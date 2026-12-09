@@ -67,13 +67,18 @@ public class PartidaConfig : ScriptableObject
         new HistoriaDia
         {
             nombre = "Lunes",
+            // Historieta: cada viñeta tiene su imagen en Resources/Historia/Lunes/01…09.
             vinetas = new[]
             {
-                "Lunes, 9:58 a. m.\nLlevas media hora en la fila. Eres el #40.",
-                "El viernes pasado se te colaron veinticinco.\nTe serviste a las 12:33 y llegaste tarde al parcial de la 1:00.",
-                "Un estudiante de Sistemas se mete delante de ti mirando el celular.\n—¡Oiga, la fila es atrás!\nSe va avergonzado.",
-                "La fila aplaude. La del #41 te dice:\n—Yo te cuido la maleta. Tú cuídanos la fila.",
-                "Tienes una bolsa de globos de agua, buena garganta para gritar y dos horas.\nSírvete antes de las 12:30.",
+                "Universidad del Valle, Cali.\nLunes, 9:58 a. m.",
+                "Llevas media hora en la fila. Eres el #40.\nA la 1:00 tienes parcial.",
+                "El viernes pasado se te colaron veinticinco.\nTe serviste a las 12:39… y llegaste tarde al parcial.",
+                "Y hoy, otra vez: uno de Sistemas se mete delante de ti, fingiendo una llamada.",
+                "—¡Oiga! ¡La fila es atrás!",
+                "—¡Estaba en una llamada!\nY se va, muerto de la vergüenza.",
+                "La fila aplaude. La del #41 te dice:\n—Yo te guardo el puesto. Tú cuídanos la fila.",
+                "Los de Sistemas llegan con audífonos y el celular: con un GRITO se van.\nLos de Artes se tapan con maquetas: un GLOBO DE AGUA y se acabó.",
+                "Tienes una bolsa de globos de agua, buena garganta y dos horas.\nSírvete antes de las 12:30.",
             },
             cierre = "La fila ya habla de ti. El miércoles: dicen que los de Salud llegan de afán y no frenan.",
         },
@@ -111,6 +116,8 @@ public class PartidaConfig : ScriptableObject
 }
 
 // Historia de un día (GDD 2.1): viñetas antes de la pantalla de reglas y tarjeta de cierre.
+// Si existe Resources/Historia/<nombre>/01, 02… (16:9), cada viñeta se ve como historieta a
+// pantalla completa con su texto abajo; si no, el texto va sobre la escena del juego.
 [System.Serializable]
 public class HistoriaDia
 {
@@ -118,4 +125,7 @@ public class HistoriaDia
     [TextArea(2, 4)] public string[] vinetas;
     [Tooltip("Lo que descubriste hoy y qué viene mañana; sale en los resultados si sonó el timbre.")]
     [TextArea(2, 3)] public string cierre;
+
+    // Imagen de la viñeta 'paso' (0 = la primera), o null si no hay.
+    public Texture2D Imagen(int paso) => Resources.Load<Texture2D>($"Historia/{nombre}/{paso + 1:00}");
 }

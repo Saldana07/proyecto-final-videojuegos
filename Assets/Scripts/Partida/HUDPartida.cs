@@ -62,6 +62,11 @@ public class HUDPartida : MonoBehaviour
     // Pantallas
     GameObject panelTitulo, panelIntro, panelPausa, panelFin, panelHistoria;
     Text historiaTexto, historiaPaso, diaIntro, objetivoIntro;
+    // Historieta: imagen a pantalla completa de la viñeta y el recuadro del texto.
+    RawImage historiaImagen;
+    Image historiaVelo, historiaFondoCaja;
+    RectTransform historiaCaja;
+    float inicioVineta;
     // Menús emergentes
     GameObject menuGuia, menuOpciones;
     Text textoGuia, txtVolumen, txtPantalla, txtVerFps;
@@ -338,19 +343,37 @@ public class HUDPartida : MonoBehaviour
         ArmarReglas();
     }
 
-    // Escena de apertura: la escena se ve detrás y el texto va en un recuadro abajo.
+    // Escena de apertura. Con historieta (imágenes en Resources/Historia/<día>): cada viñeta a
+    // pantalla completa, con un acercamiento lento, y el texto en un recuadro semitransparente
+    // abajo. Sin imágenes: la escena del juego se ve detrás y el texto va en el recuadro.
     void ConstruirHistoria()
     {
         panelHistoria = Pantalla("Historia", 0.35f, false);
         var t = panelHistoria.transform;
-        var caja = UIFabrica.Nodo("Recuadro", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1400f, 260f));
-        UIFabrica.CajaEstilo(caja, UIFabrica.Caja.Panel, true);
+        historiaVelo = panelHistoria.GetComponent<Image>();
+        // La imagen cubre toda la pantalla sin deformarse (recorta lo que sobre si no es 16:9).
+        var marcoImagen = UIFabrica.Estirar(UIFabrica.Nodo("Viñeta", t, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero));
+        marcoImagen.gameObject.AddComponent<RectMask2D>();
+        var rtImagen = UIFabrica.Nodo("Imagen", marcoImagen, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920f, 1080f));
+        historiaImagen = rtImagen.gameObject.AddComponent<RawImage>();
+        historiaImagen.raycastTarget = false;
+        var ajuste = rtImagen.gameObject.AddComponent<AspectRatioFitter>();
+        ajuste.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        ajuste.aspectRatio = 16f / 9f;
+        historiaImagen.gameObject.SetActive(false);
+
+        historiaCaja = UIFabrica.Nodo("Recuadro", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1400f, 260f));
+        historiaFondoCaja = UIFabrica.CajaEstilo(historiaCaja, UIFabrica.Caja.Panel, true);
+        var caja = historiaCaja;
         var franja = UIFabrica.Nodo("Borde", caja, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(1360f, 6f));
         UIFabrica.Imagen(franja, Amarillo);
         UIFabrica.Inclinar(franja.gameObject);
         historiaTexto = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", caja, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 44f),
             "", 36, TextAnchor.MiddleLeft, Color.white);
         historiaTexto.lineSpacing = 1.05f;
+        historiaTexto.resizeTextForBestFit = true;   // los textos largos se achican en vez de salirse
+        historiaTexto.resizeTextMinSize = 22;
+        historiaTexto.resizeTextMaxSize = 36;
         historiaPaso = UIFabrica.Texto(UIFabrica.Nodo("Paso", caja, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 14f), new Vector2(700f, 30f)),
             "", 22, TextAnchor.LowerRight, Amarillo);
         var seguir = UIFabrica.Texto(UIFabrica.Nodo("Seguir", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(900f, 34f)),
@@ -369,7 +392,30 @@ public class HUDPartida : MonoBehaviour
         {
             historiaTexto.text = partida.TextoHistoria;
             historiaPaso.text = $"{partida.NombreDia} · {partida.PasoHistoria + 1} / {partida.TotalHistoria}";
+            var imagen = partida.ImagenHistoria;
+            bool historieta = imagen != null;
+            historiaImagen.texture = imagen;
+            historiaImagen.gameObject.SetActive(historieta);
+            historiaImagen.color = new Color(1f, 1f, 1f, 0f);   // entra con un fundido corto
+            historiaImagen.rectTransform.localScale = Vector3.one;
+            inicioVineta = Time.unscaledTime;
+            // Con historieta: fondo negro detrás y un recuadro más angosto y transparente, para que se vea el dibujo.
+            historiaVelo.color = historieta ? new Color(0.01f, 0.01f, 0.02f, 1f) : new Color(0.03f, 0.04f, 0.1f, 0.35f);
+            historiaCaja.sizeDelta = historieta ? new Vector2(1240f, 220f) : new Vector2(1400f, 260f);
+            historiaCaja.anchoredPosition = historieta ? new Vector2(0f, 70f) : new Vector2(0f, 64f);
+            historiaFondoCaja.color = new Color(1f, 1f, 1f, historieta ? 0.72f : 0.92f);
+            historiaTexto.resizeTextMaxSize = historieta ? 34 : 36;
         }
+    }
+
+    // La viñeta entra con un fundido y se acerca despacio (tiempo real: en la intro el juego está en pausa).
+    void AnimarVineta()
+    {
+        if (!panelHistoria.activeSelf || !historiaImagen.gameObject.activeSelf) return;
+        float t = Time.unscaledTime - inicioVineta;
+        historiaImagen.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t / 0.35f));
+        float escala = 1f + 0.05f * Mathf.Clamp01(t / 12f);
+        historiaImagen.rectTransform.localScale = new Vector3(escala, escala, 1f);
     }
 
     // Textos de la guía (pestañas) y la línea de objetivo de la preparación. Solo lista las
@@ -663,6 +709,7 @@ public class HUDPartida : MonoBehaviour
             fundido.color = new Color(0.02f, 0.03f, 0.07f, fundidoAlfa);
             if (fundidoAlfa <= 0f) fundido.gameObject.SetActive(false);
         }
+        AnimarVineta();
         ActualizarArriba(dt);
         ActualizarHerramientas();
         ActualizarColados();
