@@ -33,13 +33,30 @@ public abstract class Herramienta : MonoBehaviour
     public event Action<Herramienta> Usada;
     public event Action<Herramienta> SinMunicion;
     public event Action<Herramienta> MunicionCambiada;
+    public event Action<Herramienta> SinObjetivo;
     // Estático para que la telemetría (CSV) escuche todas las herramientas sin buscarlas.
     public static event Action<Herramienta, IReceptorHerramienta> Impacto;
 
     float listaEn;
+    int alcanzadosEsteUso;
     float congeladaHasta;
 
-    protected virtual void Awake() => Reiniciar();
+    HerramientaData original;
+
+    protected virtual void Awake()
+    {
+        original = datos;
+        if (datos != null) datos = Mejoras.Aplicar(datos);
+        Reiniciar();
+    }
+
+    // Después de comprar en la tienda: vuelve a sumar las mejoras sobre el asset original.
+    public void AplicarMejoras()
+    {
+        if (original == null) return;
+        datos = Mejoras.Aplicar(original);
+        Reiniciar();
+    }
 
     // Munición llena y sin recarga pendiente (inicio de partida o de un día nuevo).
     public void Reiniciar()
@@ -63,9 +80,17 @@ public abstract class Herramienta : MonoBehaviour
 
         if (direccion.sqrMagnitude < 1e-4f) direccion = transform.forward;
         direccion.Normalize();
+        // Sin objetivo válido (conos lejos de un hueco) no se gasta nada.
+        if (!PuedeEjecutar(origen, direccion, usuario))
+        {
+            SinObjetivo?.Invoke(this);
+            return false;
+        }
 
         // Usar contra un inocente también gasta la recarga (GDD 4.3); eso lo decide quien recibe.
+        alcanzadosEsteUso = 0;
         Ejecutar(origen, direccion, usuario);
+        if (alcanzadosEsteUso > 0) CamaraIsometrica.Sacudir(0.06f + 0.03f * Mathf.Min(alcanzadosEsteUso, 4), 0.18f);
 
         if (UsaMunicion)
         {
@@ -81,6 +106,7 @@ public abstract class Herramienta : MonoBehaviour
     }
 
     protected abstract void Ejecutar(Vector3 origen, Vector3 direccion, GameObject usuario);
+    protected virtual bool PuedeEjecutar(Vector3 origen, Vector3 direccion, GameObject usuario) => true;
 
     // Bebedero o mejoras. Devuelve cuántas cargas entraron.
     public int Rellenar(int cantidad)
@@ -113,13 +139,35 @@ public abstract class Herramienta : MonoBehaviour
             frenarSegundos = datos.frenarSegundos,
             origen = origen,
             usuario = usuario,
+            sinCastigo = datos.sinCastigo,
+            rompeTratos = datos.rompeTratos,
+            marcaEvidencia = datos.marcaEvidencia,
+            ralentizar = datos.ralentizar,
         });
         Impacto?.Invoke(this, receptor);
+        alcanzadosEsteUso++;
+        EfectosHerramienta.Chispas(col.bounds.center + Vector3.up * 0.4f, datos.color, 7, 3.5f, 0.45f, datos.materialEfecto);
         return true;
     }
 
-    protected void Sonar(AudioClip clip, Vector3 donde)
+    protected void Sonar(AudioClip clip, Vector3 donde) => Sonar2D(clip, datos.volumen);
+
+    // En 2D: con la cámara isométrica lejos del jugador, un sonido 3D casi no se oye.
+    // Solo suena si la herramienta trae su propio clip en el HerramientaData; los que no
+    // traen clip los pone AudioPartida (Héctor) según el tipo.
+    static AudioSource fuente2D;
+    public static void Sonar2D(AudioClip clip, float volumen = 1f)
     {
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, donde, datos.volumen);
+        if (clip == null) return;
+        if (fuente2D == null)
+        {
+            var go = new GameObject("Sonidos de herramientas");
+            DontDestroyOnLoad(go);
+            fuente2D = go.AddComponent<AudioSource>();
+            fuente2D.playOnAwake = false;
+            fuente2D.spatialBlend = 0f;
+        }
+        fuente2D.pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+        fuente2D.PlayOneShot(clip, volumen);
     }
 }

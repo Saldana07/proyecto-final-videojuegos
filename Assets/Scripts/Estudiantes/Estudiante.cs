@@ -17,6 +17,8 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     public static event System.Action<Estudiante> OnFalsoPositivo;        // herramienta usada sobre un inocente (−15 Paciencia)
     public static event System.Action<Estudiante> OnActuoSobreAsegurado;  // herramienta sobre un colado ya Asegurado (−5 Paciencia)
     public static event System.Action<Estudiante, EstadoEstudiante> OnCambioEstado; // telemetría / depuración
+    public static event System.Action<Estudiante> OnArgumento;            // Derecho argumentó y congeló una herramienta (para el audio/HUD)
+    public static event System.Action<Estudiante> OnTratoRoto;            // se expuso a un cómplice y su colado desistió
 
     [Header("Datos")]
     public FacultadData facultad;
@@ -36,9 +38,20 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     public int Puesto { get; private set; } = -1;        // puesto reservado u ocupado en la fila
     public bool EnZonaCaliente => Fila.Instancia != null && Puesto >= 0 && Fila.Instancia.EsZonaCaliente(Puesto);
     public float MultiplicadorVentana { get; set; } = 1f; // Estampida: 0,7 (ventanas 30 % más cortas)
+    // Lo fotografió la cámara de Carlos: va más lento y Derecho ya no puede argumentar (GDD 7.2).
+    public bool TieneEvidencia { get; private set; }
+    // Deportes: el grupo con el que llegó (null = llegó solo).
+    public GrupoColado Grupo { get; private set; }
+    // Modo cómplice (GDD 7.1): para el colado es su cómplice; para el cómplice, su colado.
+    public Estudiante Trato { get; private set; }
+    public bool EsComplice => EsInocente && Trato != null;
+    public bool Vulnerable => !EsInocente &&
+        (Estado == EstadoEstudiante.Merodeo || Estado == EstadoEstudiante.Aproximacion || Estado == EstadoEstudiante.Intento);
 
     static readonly int IdBaseColor = Shader.PropertyToID("_BaseColor");
     static readonly int IdColor = Shader.PropertyToID("_Color");
+    static readonly Color ColorMano = new Color(1f, 0.2f, 0.7f);
+    static readonly Color ColorReloj = new Color(1f, 0.85f, 0.2f);
     static ConfigEstudiantes configPorDefecto;
     static Transform jugador;
 
@@ -46,6 +59,7 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     NavMeshObstacle obstaculo;
     Collider colision;
     GameObject tell;
+    GameObject accesorio;   // mano levantada del cómplice o reloj del primíparo
     MaterialPropertyBlock bloque;
     Color colorCuerpo;
     float destello;
@@ -56,9 +70,18 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     bool entrando;
     Vector3 inicioIntento;
     Vector3 salida;
+    int puestoPropio = -1;  // el puesto que dejó al ir al baño
+    // Primíparo: se queda dudando cerca de un hueco antes de ir al final.
+    Vector3 puntoDuda;
+    bool dudando;
+    bool yaDudo;
+    float duracionDuda;
     // Optimización (Héctor): solo se toca el material y la etiqueta cuando algo cambia.
     Color colorPintado = new Color(-1f, -1f, -1f, -1f);
     int claveEtiqueta = int.MinValue;
+    // Burbuja con la frase de la facultad (GDD 12.4): se ve aunque la etiqueta de depuración esté apagada.
+    string burbuja;
+    float burbujaHasta;
 
     ConfigEstudiantes Cfg
     {
@@ -83,10 +106,18 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
 
     void OnDestroy()
     {
+        TerminarTrato();
         if (Fila.Instancia != null) Fila.Instancia.Liberar(this);
     }
 
     // =============================== Cómo entra al juego ===============================
+
+    // Lo llama el Spawner antes de Llegar, para los que vienen en grupo (Deportes).
+    public void UnirAGrupo(GrupoColado g)
+    {
+        Grupo = g;
+        if (g != null && !g.miembros.Contains(this)) g.miembros.Add(this);
+    }
 
     // Lo llama el Spawner: un colado (inocente = Ninguno) o un inocente que llega caminando.
     public void Llegar(Vector3 desde, FacultadData fac, TipoInocente inocente, Vector3 puntoSalida)
@@ -107,6 +138,14 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
                 CambiarEstado(EstadoEstudiante.Merodeo);
                 IrA(salida);
                 break;
+            case TipoInocente.Primiparo:
+                IrAlFinalDeLaFila();
+                if (Puesto >= 0 && Fila.Instancia != null)
+                {
+                    puntoDuda = Fila.Instancia.PuntoDuda();
+                    IrA(puntoDuda); // primero pasa a dudar cerca de un hueco
+                }
+                break;
             default:
                 IrAlFinalDeLaFila();
                 break;
@@ -123,26 +162,43 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         Asegurar();
     }
 
-    // La Fila lo corre hacia adelante cuando se compacta.
+    // La Fila lo corre de puesto (se compactó o alguien se coló empujando).
     public void MoverAPuesto(int puesto)
     {
         Puesto = puesto;
         StartCoroutine(Deslizar(Fila.Instancia.Posicion(puesto), 0.6f, false));
     }
 
+    // La Fila corrió el puesto que este estudiante tenía apartado (todavía no ha llegado).
+    public void CambiarPuesto(int nuevo)
+    {
+        if (Grupo != null && Grupo.puestoBase == Puesto) Grupo.puestoBase = nuevo;
+        Puesto = nuevo;
+        if (!agente.enabled || !agente.isOnNavMesh) return; // en Intento la posición se calcula sola
+        if (EsInocente)
+        {
+            bool dudandoAun = tipoInocente == TipoInocente.Primiparo && !yaDudo;
+            if (!entrando && !dudandoAun) IrA(Fila.Instancia.Posicion(nuevo));
+        }
+        else if (Estado == EstadoEstudiante.Aproximacion) IrA(PuntoDeEspera());
+    }
+
+    // La Fila corrió el puesto de quien está en el baño.
+    public void CambiarPuestoPropio(int nuevo) => puestoPropio = nuevo;
+
     // Hueco temporal (GDD 4.1): va al baño y vuelve a SU puesto. Al volver parece un colado,
     // pero es inocente (GDD 4.3): atacarlo es falso positivo.
     public void IrAlBano(Vector3 puntoBano, float segundos)
     {
-        if (Estado != EstadoEstudiante.Asegurado) return;
+        if (Estado != EstadoEstudiante.Asegurado || Trato != null) return;
         StartCoroutine(RutinaBano(puntoBano, segundos));
     }
 
     // Se cansó y se va para siempre: deja un hueco que luego se compacta.
     public void Abandonar()
     {
-        if (Estado != EstadoEstudiante.Asegurado || Fila.Instancia == null) return;
-        Vector3 desde = Fila.Instancia.Posicion(Puesto) - Fila.Instancia.LadoPlazoleta;
+        if (Estado != EstadoEstudiante.Asegurado || Fila.Instancia == null || Trato != null) return;
+        Vector3 desde = Fila.Instancia.Posicion(Puesto) - Fila.Instancia.LadoEn(Puesto);
         CambiarEstado(EstadoEstudiante.Desistido); // sin evento: es un inocente, no cuenta para Héctor
         Salir(desde, Cfg.velocidadInocente);
     }
@@ -157,15 +213,57 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         if (Estado == EstadoEstudiante.Expulsado || Estado == EstadoEstudiante.Desistido) return;
         destello = 0.25f;
 
-        if (EsInocente) { OnFalsoPositivo?.Invoke(this); return; }
-        if (Estado == EstadoEstudiante.Asegurado) { OnActuoSobreAsegurado?.Invoke(this); return; }
+        // Cómplice expuesto (GDD 7.1): silbato, megáfono o foto rompen el trato y su colado
+        // desiste. Exponerlo es la jugada correcta, así que no cuenta como falso positivo.
+        if (EsComplice && (impacto.rompeTratos || impacto.tipo == TipoHerramienta.Megafono || impacto.tipo == TipoHerramienta.Camara))
+        {
+            RomperTrato();
+            return;
+        }
+
+        if (EsInocente || Estado == EstadoEstudiante.Asegurado)
+        {
+            // Silbato y cámara (sinCastigo): no cuentan como ataque. El silbato igual detiene
+            // al inocente que viene caminando (GDD 8: "detiene 2 s a todos").
+            if (impacto.sinCastigo)
+            {
+                if (Estado != EstadoEstudiante.Asegurado && impacto.frenarSegundos > 0f)
+                    frenadoHasta = Mathf.Max(frenadoHasta, Time.time + impacto.frenarSegundos);
+                return;
+            }
+            if (EsInocente) OnFalsoPositivo?.Invoke(this);
+            else OnActuoSobreAsegurado?.Invoke(this);
+            return;
+        }
 
         // Colado en Merodeo, Aproximación o Intento: aquí sí se puede actuar.
-        if (facultad != null && impacto.tipo == facultad.resistencia) return;                  // no le hace nada
+        // Derecho (GDD 7.2): sin Evidencia "argumenta" y te congela la herramienta. La cámara
+        // (su counter) trae la Evidencia consigo, así que esa sí lo saca.
+        if (facultad != null && facultad.argumentaSinEvidencia && !TieneEvidencia && !impacto.marcaEvidencia)
+        {
+            Argumentar(impacto);
+            return;
+        }
+        // La resistencia de Derecho (megáfono) solo vale mientras no tenga Evidencia.
+        bool resiste = facultad != null && impacto.tipo == facultad.resistencia &&
+                       !(facultad.argumentaSinEvidencia && TieneEvidencia);
+        if (resiste)
+        {
+            // Administración (GDD 7.2): con agua "se va y vuelve a intentar".
+            if (facultad.vuelveAIntentar && Estado != EstadoEstudiante.Merodeo) Retirarse();
+            return;                                                                             // no le hace nada
+        }
         if (facultad != null && impacto.tipo == facultad.counter) { Expulsar(impacto.origen); return; }
+        // El silbato rompe el trato aunque no sea el counter del colado.
+        if (Trato != null && impacto.rompeTratos) { RomperTrato(); return; }
 
         Verguenza = Mathf.Min(100f, Verguenza + impacto.verguenza);
         if (Verguenza >= 100f) { Expulsar(impacto.origen); return; }
+        if (impacto.marcaEvidencia && !TieneEvidencia)
+        {
+            TieneEvidencia = true;
+            if (agente != null) agente.speed *= 1f - impacto.ralentizar;
+        }
         if (impacto.frenarSegundos > 0f) frenadoHasta = Mathf.Max(frenadoHasta, Time.time + impacto.frenarSegundos);
     }
 
@@ -198,7 +296,14 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         CambiarEstado(EstadoEstudiante.Merodeo);
         llegoAlMerodeo = false;
         esperaMerodeo = Random.Range(Cfg.merodeoMin, Cfg.merodeoMax);
-        IrA(Fila.Instancia != null ? Fila.Instancia.PuntoMerodeo() : transform.position);
+        Vector3 punto = Fila.Instancia != null ? Fila.Instancia.PuntoMerodeo() : transform.position;
+        if (Grupo != null)
+        {
+            // El grupo da vueltas junto, un poco separado.
+            if (!Grupo.tienePuntoMerodeo) { Grupo.puntoMerodeo = punto; Grupo.tienePuntoMerodeo = true; }
+            punto = Grupo.puntoMerodeo + OffsetGrupo();
+        }
+        IrA(punto);
     }
 
     void ActualizarMerodeo()
@@ -210,7 +315,27 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
                 if (Llego()) Destroy(gameObject);
                 return;
             }
-            // Legal o volviendo del baño: camina a su puesto y entra.
+            // Primíparo (GDD 4.3): se detiene cerca de un hueco mirando el reloj, como un colado.
+            if (tipoInocente == TipoInocente.Primiparo && !yaDudo && Puesto >= 0 && Fila.Instancia != null)
+            {
+                if (!dudando)
+                {
+                    if (Llego() || DistanciaPlana(transform.position, puntoDuda) < 0.7f)
+                    {
+                        dudando = true;
+                        reloj = 0f;
+                        duracionDuda = Random.Range(1.5f, 2.5f);
+                        if (agente.enabled && agente.hasPath) agente.ResetPath();
+                        PonerAccesorio(new Vector3(0.38f, 1.05f, 0.22f), new Vector3(0.13f, 0.13f, 0.13f), ColorReloj);
+                    }
+                    else if (reloj > 20f) TerminarDuda();
+                    return;
+                }
+                Mirar(Fila.Instancia.Posicion(Puesto));
+                if (reloj >= duracionDuda) TerminarDuda();
+                return;
+            }
+            // Legal, primíparo después de dudar o volviendo del baño: camina a su puesto y entra.
             if (Puesto >= 0 && !entrando && Fila.Instancia != null &&
                 (Llego() || DistanciaPlana(transform.position, Fila.Instancia.Posicion(Puesto)) < 0.8f))
             {
@@ -227,12 +352,36 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
             if (reloj > 25f) Desistir(); // se quedó atascado
             return;
         }
+
+        // Deportes: solo el líder busca hueco; los demás entran cuando el grupo ya tiene uno.
+        if (Grupo != null && Grupo.Lider != this)
+        {
+            if (Grupo.Formado)
+            {
+                Puesto = Grupo.puestoBase;
+                EntrarAproximacion();
+            }
+            else if (reloj > esperaMerodeo + Cfg.esperaMaxSinHueco + 2f) Desistir();
+            return;
+        }
         if (reloj < esperaMerodeo) return;
 
-        int p = Fila.Instancia != null ? Fila.Instancia.ReservarHueco(this, transform.position) : -1;
+        int p = -1;
+        // Administración (GDD 7.1): busca a alguien de la fila que le "guarde" el puesto.
+        if (facultad != null && facultad.usaComplice && Fila.Instancia != null)
+        {
+            var complice = Fila.Instancia.BuscarComplice(this);
+            if (complice != null)
+            {
+                HacerTrato(complice);
+                p = complice.Puesto;
+            }
+        }
+        if (p < 0 && Fila.Instancia != null) p = Fila.Instancia.ReservarHueco(this, transform.position);
         if (p >= 0)
         {
             Puesto = p;
+            if (Grupo != null) Grupo.puestoBase = p;
             EntrarAproximacion();
         }
         else if (reloj > esperaMerodeo + Cfg.esperaMaxSinHueco)
@@ -248,11 +397,42 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         IrA(PuntoDeEspera());
     }
 
-    Vector3 PuntoDeEspera() => Fila.Instancia.Posicion(Puesto) + Fila.Instancia.LadoPlazoleta * Cfg.distanciaIntento;
+    // A qué puesto apunta: el de su cómplice, el del grupo o el que apartó.
+    int PuestoObjetivo
+    {
+        get
+        {
+            if (!EsInocente && Trato != null && Trato.Puesto >= 0) return Trato.Puesto;
+            if (Grupo != null && Grupo.Formado) return Grupo.puestoBase;
+            return Puesto;
+        }
+    }
+
+    // Dónde termina el Intento: en el hueco, o justo detrás de su cómplice.
+    Vector3 DestinoIntento()
+    {
+        var f = Fila.Instancia;
+        int i = PuestoObjetivo;
+        if (!EsInocente && Trato != null) return f.Posicion(i) + f.DireccionEn(i) * f.separacion * 0.5f;
+        return f.Posicion(i);
+    }
+
+    Vector3 PuntoDeEspera() =>
+        DestinoIntento() + Fila.Instancia.LadoEn(PuestoObjetivo) * Cfg.distanciaIntento + OffsetGrupo();
+
+    // Separa a los del grupo a lo largo de la fila (−1, 0, +1 × 0,9 m).
+    Vector3 OffsetGrupo()
+    {
+        if (Grupo == null || Fila.Instancia == null) return Vector3.zero;
+        int k = Grupo.Orden(this);
+        int i = Grupo.Formado ? Grupo.puestoBase : 0;
+        return Fila.Instancia.DireccionEn(i) * (k - 1) * 0.9f;
+    }
 
     void ActualizarAproximacion()
     {
         if (JugadorCerca(Cfg.radioDisuasionAproximacion)) { Desistir(); return; }
+        if (Grupo != null && Fila.Instancia.Bloqueado(PuestoObjetivo)) { TopaConConos(); return; }
         bool cerca = Llego() || DistanciaPlana(transform.position, PuntoDeEspera()) < 0.6f;
         if (!cerca)
         {
@@ -260,8 +440,10 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
             return;
         }
         if (agente.enabled && agente.hasPath) agente.ResetPath();
-        Mirar(Fila.Instancia.Posicion(Puesto));
-        if (reloj >= Cfg.tiempoAproximacion * MultiplicadorVentana) EntrarIntento();
+        Mirar(DestinoIntento());
+        // Salud (GDD 7.2): casi no se detiene antes del hueco.
+        float mult = facultad != null ? facultad.multiplicadorAproximacion : 1f;
+        if (reloj >= Cfg.tiempoAproximacion * MultiplicadorVentana * mult) EntrarIntento();
     }
 
     void EntrarIntento()
@@ -274,16 +456,36 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
 
     void ActualizarIntento(float dt)
     {
+        if (Grupo != null && Fila.Instancia.Bloqueado(PuestoObjetivo)) { TopaConConos(); return; }
         float duracion = Mathf.Max(0.1f, (facultad != null ? facultad.tiempoIntento : 2f) * MultiplicadorVentana);
         ProgresoIntento = Mathf.Min(1f, ProgresoIntento + dt / duracion);
-        Vector3 destino = Fila.Instancia.Posicion(Puesto);
+        Vector3 destino = DestinoIntento();
         float s = Mathf.SmoothStep(0f, 1f, ProgresoIntento);
         Vector3 p = Vector3.Lerp(inicioIntento, destino, s);
         // Se mete meneándose, para que se note que se está colando.
         Vector3 lado = Vector3.Cross(Vector3.up, destino - inicioIntento);
         if (lado.sqrMagnitude > 1e-4f) p += lado.normalized * Mathf.Sin(ProgresoIntento * Mathf.PI * 6f) * 0.12f * (1f - s);
         transform.position = p;
-        if (ProgresoIntento >= 1f) Asegurar();
+        if (ProgresoIntento >= 1f) TerminarIntento();
+    }
+
+    // Se terminó de meter: queda en su hueco, detrás de su cómplice o apretado con su grupo.
+    void TerminarIntento()
+    {
+        var f = Fila.Instancia;
+        int p = Puesto;
+        if (Trato != null)
+        {
+            p = f.InsertarDetras(Trato.Puesto, this);
+            TerminarTrato();
+        }
+        else if (Grupo != null)
+        {
+            p = f.EntrarEnGrupo(Grupo, this);
+        }
+        if (p < 0) { Desistir(); return; } // la fila está llena
+        Puesto = p;
+        Asegurar();
     }
 
     void Asegurar()
@@ -294,13 +496,42 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         agente.enabled = false;
         if (obstaculo != null) obstaculo.enabled = true;
         transform.position = Fila.Instancia.Posicion(Puesto);
-        transform.rotation = Quaternion.LookRotation(-Fila.Instancia.Direccion);
+        transform.rotation = Quaternion.LookRotation(-Fila.Instancia.DireccionEn(Puesto));
         Fila.Instancia.Ocupar(Puesto, this);
         if (!EsInocente) OnAsegurado?.Invoke(this);
     }
 
+    void Argumentar(ImpactoHerramienta impacto)
+    {
+        var cinturon = impacto.usuario != null ? impacto.usuario.GetComponent<CinturonHerramientas>() : null;
+        var herramienta = cinturon != null ? cinturon.Buscar(impacto.tipo) : null;
+        if (herramienta != null) herramienta.Congelar(facultad.segundosCongelar);
+        Decir(string.IsNullOrEmpty(facultad.frase) ? "¡Objeción!" : facultad.frase);
+        OnArgumento?.Invoke(this);
+    }
+
+    // Los conos de Carlos cerraron el hueco que este colado había apartado (GDD 7.2 y 8).
+    public void TopaConConos()
+    {
+        if (EsInocente) return;
+        if (Estado != EstadoEstudiante.Aproximacion && Estado != EstadoEstudiante.Intento) return;
+        Vector3 conos = Fila.Instancia != null && Puesto >= 0 ? Fila.Instancia.Posicion(Puesto) : transform.position + transform.forward;
+        if (facultad != null && facultad.counter == TipoHerramienta.Conos) Expulsar(conos); // Salud: no alcanza a frenar
+        else Desistir();
+    }
+
+    // Muestra una frase corta encima del estudiante.
+    public void Decir(string texto, float segundos = 1.6f)
+    {
+        if (string.IsNullOrEmpty(texto)) return;
+        burbuja = texto;
+        burbujaHasta = Time.time + segundos;
+        claveEtiqueta = int.MinValue; // obliga a redibujar la etiqueta
+    }
+
     void Expulsar(Vector3 origen)
     {
+        if (facultad != null) Decir(facultad.frase);
         CambiarEstado(EstadoEstudiante.Expulsado);
         OnExpulsado?.Invoke(this); // antes de Salir: Héctor aún puede leer Puesto y EnZonaCaliente
         Salir(origen, Cfg.velocidadHuida);
@@ -314,9 +545,23 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         Salir(desde, agente.speed);
     }
 
+    // Administración mojada: suelta el trato, se aleja y vuelve a buscar dónde colarse.
+    void Retirarse()
+    {
+        Decir("¡Ya vuelvo!");
+        TerminarTrato();
+        if (Fila.Instancia != null) Fila.Instancia.Liberar(this);
+        Puesto = -1;
+        MostrarTell(false);
+        PrepararAgente(transform.position);
+        EntrarMerodeo();
+    }
+
     void Salir(Vector3 lejosDe, float velocidad)
     {
         MostrarTell(false);
+        TerminarTrato();
+        QuitarAccesorio();
         if (colision != null) colision.enabled = false;
         if (Fila.Instancia != null) Fila.Instancia.Liberar(this);
         Puesto = -1;
@@ -343,12 +588,59 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         IrA(Fila.Instancia.Posicion(p));
     }
 
+    void TerminarDuda()
+    {
+        dudando = false;
+        yaDudo = true;
+        QuitarAccesorio();
+        if (Puesto >= 0 && Fila.Instancia != null) IrA(Fila.Instancia.Posicion(Puesto));
+    }
+
+    // =============================== Modo cómplice (GDD 7.1) ===============================
+
+    void HacerTrato(Estudiante complice)
+    {
+        Trato = complice;
+        complice.Trato = this;
+        // El cómplice levanta la mano y lo llama.
+        complice.PonerAccesorio(new Vector3(0.42f, 1.75f, 0f), new Vector3(0.14f, 0.7f, 0.14f), ColorMano);
+        complice.Decir("¡Acá, parce!");
+    }
+
+    // El trato termina sin castigo para nadie (el colado entró, se fue o lo sacaron).
+    void TerminarTrato()
+    {
+        if (Trato == null) return;
+        var otro = Trato;
+        Trato = null;
+        if (otro != null)
+        {
+            otro.Trato = null;
+            if (otro.EsInocente) otro.QuitarAccesorio();
+        }
+        if (EsInocente) QuitarAccesorio();
+    }
+
+    // Lo expusieron (al cómplice o al colado): el colado desiste.
+    void RomperTrato()
+    {
+        var colado = EsInocente ? Trato : this;
+        var complice = EsInocente ? this : Trato;
+        if (complice != null) complice.Decir("¡Yo no lo conozco!");
+        if (colado == null) return;
+        colado.TerminarTrato();
+        OnTratoRoto?.Invoke(colado);
+        if (colado.Vulnerable) colado.Desistir();
+    }
+
+    // =============================== Utilidades ===============================
+
     IEnumerator RutinaBano(Vector3 bano, float segundos)
     {
-        int miPuesto = Puesto;
+        puestoPropio = Puesto;
         tipoInocente = TipoInocente.VuelveDelBano;
         entrando = false;
-        Fila.Instancia.SalirTemporal(this, miPuesto);
+        Fila.Instancia.SalirTemporal(this, puestoPropio);
         Puesto = -1;
         CambiarEstado(EstadoEstudiante.Merodeo);
         PrepararAgente(transform.position);
@@ -363,7 +655,8 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         }
         yield return new WaitForSeconds(segundos);
         if (Fila.Instancia == null) yield break;
-        int p = Fila.Instancia.Regresar(this, miPuesto); // su puesto, o el final si un colado se lo quitó
+        int p = Fila.Instancia.Regresar(this, puestoPropio); // su puesto, o el final si un colado se lo quitó
+        puestoPropio = -1;
         if (p < 0) { Destroy(gameObject); yield break; }
         Puesto = p;
         IrA(Fila.Instancia.Posicion(p));
@@ -381,8 +674,6 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         transform.position = destino;
         if (asegurarAlFinal) Asegurar();
     }
-
-    // =============================== Utilidades ===============================
 
     void CambiarEstado(EstadoEstudiante nuevo)
     {
@@ -456,10 +747,37 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         if (tell != null) tell.SetActive(ver);
     }
 
+    // Pieza extra sobre el cuerpo: la mano levantada del cómplice o el reloj del primíparo.
+    void PonerAccesorio(Vector3 posLocal, Vector3 escala, Color color)
+    {
+        QuitarAccesorio();
+        accesorio = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        accesorio.name = "Accesorio";
+        Destroy(accesorio.GetComponent<Collider>());
+        accesorio.layer = gameObject.layer;
+        accesorio.transform.SetParent(transform, false);
+        accesorio.transform.localPosition = posLocal;
+        accesorio.transform.localScale = escala;
+        var r = accesorio.GetComponent<Renderer>();
+        if (cuerpo != null) r.sharedMaterial = cuerpo.sharedMaterial;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var b = new MaterialPropertyBlock();
+        b.SetColor(IdBaseColor, color);
+        b.SetColor(IdColor, color);
+        r.SetPropertyBlock(b);
+    }
+
+    void QuitarAccesorio()
+    {
+        if (accesorio != null) Destroy(accesorio);
+        accesorio = null;
+    }
+
     void Pintar()
     {
         if (cuerpo == null) return;
         Color c = colorCuerpo;
+        if (TieneEvidencia) c = Color.Lerp(c, Color.magenta, 0.35f);
         if (Time.time < frenadoHasta) c = Color.Lerp(c, Color.cyan, 0.6f);
         if (destello > 0f) c = Color.white;
         if (c == colorPintado) return;
@@ -487,16 +805,24 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     void ActualizarEtiqueta()
     {
         if (etiqueta == null) return;
-        bool ver = Cfg.mostrarEtiqueta;
+        bool hablando = Time.time < burbujaHasta;
+        bool ver = Cfg.mostrarEtiqueta || hablando;
         if (etiqueta.gameObject.activeSelf != ver) etiqueta.gameObject.SetActive(ver);
         if (!ver) return;
-        int clave = ((int)Estado * 1000 + Mathf.RoundToInt(Verguenza)) * 8 + (int)tipoInocente;
-        if (clave != claveEtiqueta)
+        if (hablando)
         {
-            claveEtiqueta = clave;
-            etiqueta.text = EsInocente
-            ? $"Inocente\n{tipoInocente}"
-            : $"{(facultad != null ? facultad.nombre : "Colado")}\n{Estado}  V {Verguenza:0}";
+            if (claveEtiqueta != int.MaxValue) { claveEtiqueta = int.MaxValue; etiqueta.text = burbuja; }
+        }
+        else
+        {
+            int clave = ((int)Estado * 1000 + Mathf.RoundToInt(Verguenza)) * 8 + (int)tipoInocente;
+            if (clave != claveEtiqueta)
+            {
+                claveEtiqueta = clave;
+                etiqueta.text = EsInocente
+                    ? $"Inocente\n{tipoInocente}"
+                    : $"{(facultad != null ? facultad.nombre : "Colado")}\n{Estado}  V {Verguenza:0}";
+            }
         }
         var cam = Camera.main;
         if (cam != null) etiqueta.transform.rotation = cam.transform.rotation;

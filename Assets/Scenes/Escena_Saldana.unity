@@ -1591,6 +1591,10 @@ MonoBehaviour:
   facultades:
   - {fileID: 11400000, guid: 258e952600f1f4741a592ad57c0ba505, type: 2}
   - {fileID: 11400000, guid: e8b3363107b552746b894aae6cf26709, type: 2}
+  - {fileID: 11400000, guid: 47fa0796438d459598fb961f4fe60b9f, type: 2}
+  - {fileID: 11400000, guid: c43ae9df096b47c39e6ea2ab273abf74, type: 2}
+  - {fileID: 11400000, guid: dd2b20ea737d45c2a3cbcdc69f67dd83, type: 2}
+  - {fileID: 11400000, guid: 2e6eab7778404d4aaf83cd1384af8c34, type: 2}
   puntosAparicion:
   - {fileID: 1159472090}
   - {fileID: 178897184}
@@ -1689,14 +1693,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c55301e1d1e38184ebad6fc1031d132a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Fila
-  cantidadPuestos: 20
+  cantidadPuestos: 36
   separacion: 1.3
   direccion: {x: 1, y: 0, z: 0}
   ladoPlazoleta: {x: 0, y: 0, z: -1}
   puestoJugador: 10
+  puestosAntesDelGiro: 14
+  direccionGiro: {x: 0, y: 0, z: 1}
   prefabEstudiante: {fileID: 8620493303536611118, guid: fdadff659b63b2d4285a47d492d52197, type: 3}
   config: {fileID: 11400000, guid: e7869caf02330b547be7adf1576593dc, type: 2}
-  ocupadosAlEmpezar: 14
+  ocupadosAlEmpezar: 15
   huecosIniciales: 06000000i
   puntoBano: {fileID: 900056781}
   intervaloHuecos: {x: 10, y: 18}

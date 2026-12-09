@@ -17,7 +17,7 @@ Juego 3D hecho en Unity. De 10:00 a 12:00, la fila del restaurante universitario
 
 | Integrante | Parte del juego |
 |---|---|
-| Carlos | Jugador, cámara y herramientas (agua, megáfono) |
+| Carlos | Jugador, cámara, las 5 herramientas, selección antes de la partida, semana, tienda de mejoras y efectos |
 | Saldaña | Estudiantes, máquina de estados, fila y oleadas |
 | Héctor | Partida, interfaz (HUD, resultados) y arte; autor del documento de diseño (GDD) |
 
@@ -39,6 +39,16 @@ Todo el mérito del modelado le corresponde a su autor. Muchas gracias a Cristia
 - Se cambiaron los colores de los materiales (concreto, ladrillo, metal y vidrio) y se agregaron colisiones.
 - Se añadió un suelo de césped alrededor del edificio.
 
+## Créditos de audio
+
+El sonido ambiente de la plazoleta (`Assets/Audio/Ambiente.wav`) **no es de autoría propia**:
+
+- **Grabación original:** [Air tone at a university campus quad with birds](https://pixabay.com/sound-effects/city-air-tone-at-a-university-campus-quad-with-birds-32859/), de **leonelmail** (comunidad de Freesound), publicada en Pixabay.
+- **Licencia:** [Pixabay Content License](https://pixabay.com/service/license-summary/) (uso libre, también en juegos).
+- **Cambios:** se pasó a mono, se recortó a un loop de 22,8 s con un fundido de 2 s entre el final y el principio, y se niveló el volumen.
+
+El resto de los sonidos de `Assets/Audio` son sintetizados por el equipo.
+
 ## Requisitos
 
 - **Unity 6** (versión `6000.6.3f1`) con **Universal Render Pipeline (URP)**
@@ -49,7 +59,7 @@ Todo el mérito del modelado le corresponde a su autor. Muchas gracias a Cristia
 1. Clona el repositorio.
 2. En **Unity Hub**: *Add → Add project from disk* y elige la carpeta del proyecto.
 3. Abre una escena y dale **Play**:
-   - `Assets/Scenes/SampleScene.unity`: el jugador y las herramientas, con objetivos de prueba.
+   - `Assets/Scenes/SampleScene.unity`: zona de pruebas de las herramientas, con objetivos fijos (no está en el Build).
    - `Assets/Scenes/Escena_Saldana.unity`: los estudiantes que llegan por oleadas e intentan colarse en la fila.
    - **`Assets/Scenes/Escena_Juego.unity`: el juego completo** (todo lo anterior + partida, HUD, resultados y audio).
 
@@ -60,21 +70,23 @@ Todo el mérito del modelado le corresponde a su autor. Muchas gracias a Cristia
 | W A S D / flechas | Moverse |
 | Mouse | Apuntar (el personaje mira al punto del piso) |
 | Clic izquierdo | Usar herramienta |
-| 1 = agua, 2 = megáfono / rueda | Cambiar herramienta |
+| Clic derecho | Poner conos sobre el hueco que señala el mouse |
+| 1–3 / rueda | Cambiar entre las 3 herramientas elegidas |
+| Esc / P | Pausa |
 
 ## Estructura del proyecto
 
 ```
 Assets/
 ├── Edificio/          Prefab del edificio (modelo de Cristian C.), mallas y materiales
-├── Scenes/            Escena_Juego (el juego completo), SampleScene (Carlos) y Escena_Saldana (Saldaña)
+├── Scenes/            Escena_Juego (el juego completo, única del Build), SampleScene (pruebas de Carlos) y Escena_Saldana (Saldaña)
 ├── Audio/             Sonidos sintetizados del juego (Héctor)
 ├── Scripts/
 │   ├── Jugador/       Movimiento isométrico y cámara (Carlos)
-│   ├── Herramientas/  Agua, megáfono, bebedero y contrato con los estudiantes (Carlos)
+│   ├── Herramientas/  Las 5 herramientas, bebedero, selección, semana, tienda y efectos (Carlos)
 │   ├── Estudiantes/   Estudiante, fila, facultades y spawner por fases (Saldaña)
 │   ├── Partida/       GameManager, HUD, resultados, audio, letreros y rendimiento (Héctor)
-│   └── Pruebas/       Objetivos y HUD provisionales
+│   └── Pruebas/       Objetivos y HUD de la zona de pruebas (SampleScene)
 ├── Datos/             ScriptableObjects de balance (herramientas, jugador, estudiantes)
 ├── Prefabs/           Estudiante y objetos de los tells
 └── Settings/          Configuración de URP (calidad, sombras, anti-aliasing)
@@ -84,29 +96,71 @@ Las herramientas de editor que se usaron para separar el edificio del modelo del
 
 ## Jugador y herramientas (Carlos)
 
-Implementa la parte de Carlos del reparto del GDD (sección 14.3) en la `SampleScene` con **cámara isométrica**: sigue al jugador y vuelve invisible el edificio que lo tapa (lo que se cruza entre la cámara y el jugador, y los techos y pisos de arriba cuando está bajo techo). Las piezas ocultas conservan su colisión.
+Implementa la parte de Carlos del reparto del GDD (sección 14.3): el jugador con **cámara isométrica**, las **5 herramientas** de la sección 8, la **selección de 3 herramientas** antes de cada partida, el **desbloqueo por día** de la semana (sección 11), la **tienda de mejoras** y el *juice* de las herramientas. La cámara sigue al jugador y vuelve invisible el edificio que lo tapa (lo que se cruza entre la cámara y el jugador, y los techos y pisos de arriba cuando está bajo techo); las piezas ocultas conservan su colisión.
+
+### Las herramientas
+
+| Herramienta | Tecla | Qué hace | Recarga / munición | Riesgo | Se desbloquea |
+|---|---|---|---|---|---|
+| **Botella de agua** | ranura | Chorro de 3 m (`SphereCast`). Expulsa a quien es débil al agua (Artes) y frena 1 s al resto | 6 cargas; se rellena en el bebedero | Mojar a un inocente: −15 Paciencia | Lunes |
+| **Megáfono** | ranura | Cono de 5 m y 45° (`OverlapSphere` + ángulo). +60 Vergüenza a todos los del cono | 10 s | El cono puede atrapar inocentes | Lunes |
+| **Silbato** | ranura | Área de 2 m alrededor del jugador. Detiene 2 s a todos, +20 Vergüenza y rompe tratos de cómplice | 8 s | Ninguno: no resta Paciencia | Martes |
+| **Cámara del celular** | ranura | Foto a 12 m (rayo largo; las paredes la tapan). +30 Vergüenza y marca **Evidencia**: el colado va 50 % más lento y Derecho ya no puede argumentar | 12 s | Ninguno: fotografiar a un inocente solo gasta la recarga | Miércoles |
+| **Conos y cinta** | ranura o **clic derecho** | Cierran 15 s el hueco de la fila más cercano al mouse; ningún colado lo puede reservar | 3 por partida | Ninguno | Jueves |
+
+**Antes de cada partida** (sobre la pantalla de inicio) se eligen hasta 3 herramientas entre las desbloqueadas; quedan en las teclas **1–3** en el orden de la tabla. Las que faltan por desbloquear salen en gris con el día. Los botones `<` `>` cambian de día para probar (se apagan con `SeleccionHerramientas → permitirCambiarDia`).
+
+**La semana** (`Semana.cs`, guardada en `PlayerPrefs`): si sobrevives hasta el timbre pasas al día siguiente; si la fila te expulsa se repite el día. La Dignidad que ganas en cada partida se guarda aunque se repita el día.
+
+**Tienda de mejoras** (botón *Tienda* en la pantalla de inicio): 2 mejoras por herramienta que se pagan con la Dignidad guardada. Se suman sobre una copia del `HerramientaData`, así los assets nunca cambian.
+
+| Herramienta | Mejora 1 | Mejora 2 |
+|---|---|---|
+| Agua | Agua a presión: +2 m (40) | Botella grande: +3 cargas (30) |
+| Megáfono | Megáfono con eco: cono +20° (50) | Pilas nuevas: recarga −3 s (40) |
+| Silbato | Silbato de árbitro: +1 m (30) | Buenos pulmones: recarga −3 s (30) |
+| Cámara | Cámara con flash: aturde 1 s (50) | Zoom: +6 m (30) |
+| Conos | Conos reforzados: 25 s (40) | Un cono más (40) |
+
+**Juice** (GDD 8: "cada uso exitoso debe tener respuesta inmediata y exagerada"): chispas del color de la herramienta sobre cada estudiante alcanzado y sacudida de cámara; salpicadura del agua; ondas del megáfono y del silbato; flash de pantalla de la cámara; los conos aparecen con rebote. Cada herramienta trae su sonido sintetizado (`Assets/Audio/Silbato`, `Camara`, `Conos`); el agua y el megáfono los pone `AudioPartida`.
+
+### Scripts
 
 | Script | Para qué |
 |---|---|
-| `Scripts/Jugador/EntradaJugador.cs` | Acciones del Input System nuevo (WASD/flechas/stick, mouse, clic, rueda, 1–5) |
+| `Scripts/Jugador/EntradaJugador.cs` | Acciones del Input System nuevo (WASD/flechas/stick, mouse, clic izquierdo y derecho, rueda, 1–5) |
 | `Scripts/Jugador/JugadorIsometrico.cs` | Movimiento relativo a la cámara; mira al punto del piso que señala el mouse |
-| `Scripts/Jugador/CamaraIsometrica.cs` | Cámara ortográfica (35°, 45°) que sigue al jugador y oculta el edificio que estorba |
+| `Scripts/Jugador/CamaraIsometrica.cs` | Cámara ortográfica (35°, 45°) que sigue al jugador, oculta el edificio que estorba y se sacude (`Sacudir`) |
 | `Scripts/Jugador/JugadorConfig.cs` | ScriptableObject con velocidad (4 m/s), giro, gravedad |
-| `Scripts/Jugador/ApuntadorPrimeraPersona.cs` | Alternativa en primera persona (no se usa en la escena) |
 | `Scripts/Herramientas/TipoHerramienta.cs` | Enum del contrato 14.4 |
-| `Scripts/Herramientas/IReceptorHerramienta.cs` | Interfaz que implementa el `Estudiante` + capas `Estudiante` y `Jugador` |
-| `Scripts/Herramientas/IApuntadorJugador.cs` | Desacopla las herramientas de la cámara |
-| `Scripts/Herramientas/HerramientaData.cs` | ScriptableObject con alcance, cono, recarga, munición, Vergüenza, sonidos |
-| `Scripts/Herramientas/Herramienta.cs` | Clase base: recarga, munición, congelar (Derecho), eventos para el HUD |
-| `Scripts/Herramientas/Megafono.cs` | `Physics.OverlapSphere` de 5 m + filtro de 45°, +60 Vergüenza, recarga 10 s |
-| `Scripts/Herramientas/BotellaAgua.cs` | `SphereCast` de 3 m, 6 cargas; el primer obstáculo corta el chorro |
+| `Scripts/Herramientas/IReceptorHerramienta.cs` | Interfaz que implementa el `Estudiante`, `ImpactoHerramienta` y capas `Estudiante` y `Jugador` |
+| `Scripts/Herramientas/IApuntadorJugador.cs` | Desacopla las herramientas de la cámara (origen, dirección y punto del piso apuntado) |
+| `Scripts/Herramientas/HerramientaData.cs` | ScriptableObject con alcance, cono, recarga, munición, Vergüenza, freno, Evidencia, día de desbloqueo, sonidos y mejoras |
+| `Scripts/Herramientas/Herramienta.cs` | Clase base: recarga, munición, congelar (Derecho), mejoras, eventos para el HUD y el audio |
+| `Scripts/Herramientas/BotellaAgua.cs` | Agua |
+| `Scripts/Herramientas/Megafono.cs` | Megáfono |
+| `Scripts/Herramientas/Silbato.cs` | Silbato |
+| `Scripts/Herramientas/CamaraCelular.cs` | Cámara del celular |
+| `Scripts/Herramientas/Conos.cs` | Conos y cinta (y `ConosColocados`, que los quita cuando la fila suelta el hueco) |
 | `Scripts/Herramientas/Bebedero.cs` | Zona (trigger) que rellena el agua |
-| `Scripts/Herramientas/CinturonHerramientas.cs` | Máximo 3 herramientas; teclas 1–5, rueda y clic izquierdo |
-| `Scripts/Pruebas/DianaPrueba.cs`, `HUDHerramientasPrueba.cs` | Objetivos y HUD provisionales hasta tener el `Estudiante` y el HUD final |
+| `Scripts/Herramientas/CinturonHerramientas.cs` | Las herramientas de la partida; teclas 1–5, rueda, clic izquierdo y clic derecho (conos) |
+| `Scripts/Herramientas/SeleccionHerramientas.cs` | Selección de 3 herramientas y tienda de mejoras en la pantalla de inicio |
+| `Scripts/Herramientas/Semana.cs` | Día de la semana y Dignidad guardada |
+| `Scripts/Herramientas/Mejoras.cs` | Compra y aplicación de mejoras |
+| `Scripts/Herramientas/EfectosHerramienta.cs` | Efectos hechos en código: líneas, conos, círculos, chispas, ondas, flash de pantalla |
+| `Scripts/Pruebas/DianaPrueba.cs`, `HUDHerramientasPrueba.cs` | Objetivos y HUD provisionales de la `SampleScene` |
 
-Datos de balance en `Assets/Datos/` (`Jugador/JugadorConfig`, `Herramientas/Agua`, `Herramientas/Megafono`).
+Datos de balance en `Assets/Datos/` (`Jugador/JugadorConfig` y `Herramientas/Agua`, `Megafono`, `Silbato`, `Camara`, `Conos`).
 
-### Dónde están los objetivos
+### Cómo probarlo
+
+1. Abre `Assets/Scenes/Escena_Juego.unity` y dale **Play**.
+2. En la pantalla de inicio, presiona `>` hasta el **jueves** para tener las 5 herramientas, elige 3 y haz clic fuera de los botones (o Enter).
+3. **WASD** mueve, el **mouse** apunta, **1–3** cambia de herramienta, **clic** la usa y **clic derecho** pone conos sobre el hueco que señalas (si los elegiste).
+
+`Assets/Scenes/SampleScene.unity` queda como **zona de pruebas** de las herramientas con objetivos fijos (no está en el Build).
+
+### Dónde están los objetivos de la SampleScene
 
 Se ubicaron recorriendo la planta baja del edificio con rayos para saber dónde se puede caminar. La planta baja (y≈0) es abierta, con columnas cada ~7 m; hay un segundo piso (y≈3,5) y un techo (y≈7).
 
@@ -116,39 +170,18 @@ Se ubicaron recorriendo la planta baja del edificio con rayos para saber dónde 
 - **Bebedero**: entrada occidental del vestíbulo (213, 57).
 - **Jugador**: arranca en la plazoleta (229, 46), frente a la fila.
 
-### Cómo probarlo
-
-1. Abre `Assets/Scenes/SampleScene.unity` y dale **Play**.
-2. **WASD** mueve (W = arriba en pantalla), el **mouse** apunta (marcador rojo en el piso), **1** = agua, **2** = megáfono, **clic** = usar.
-3. El HUD de abajo a la izquierda muestra munición y recarga; la consola, cada impacto.
-
 ### Para Saldaña (contrato)
 
-El `Estudiante` debe estar en la capa **Estudiante** e implementar `IReceptorHerramienta`:
+El `Estudiante` está en la capa **Estudiante** e implementa `IReceptorHerramienta`. Lo que trae cada `ImpactoHerramienta`:
 
-```csharp
-public class Estudiante : MonoBehaviour, IReceptorHerramienta
-{
-    public void RecibirHerramienta(TipoHerramienta tipo) { /* contrato 14.4 */ }
-    // Opcional: con los números de la herramienta (Vergüenza, freno, origen)
-    public void RecibirHerramienta(ImpactoHerramienta impacto) { /* ... */ }
-}
-```
-
-Para Derecho ("argumenta"): `impacto.usuario.GetComponent<CinturonHerramientas>().Buscar(impacto.tipo).Congelar(3f)`.
+- `sinCastigo` (silbato, cámara): alcanzar a un inocente o a un Asegurado no dispara `OnFalsoPositivo` ni `OnActuoSobreAsegurado`; el silbato igual detiene 2 s al inocente que viene caminando.
+- `rompeTratos` (silbato): para romper el trato del modo cómplice cuando exista.
+- `marcaEvidencia` y `ralentizar` (cámara): el `Estudiante` queda con `TieneEvidencia = true` y pierde esa fracción de velocidad. Para Derecho ("argumenta"): solo si `!TieneEvidencia`, `impacto.usuario.GetComponent<CinturonHerramientas>().Buscar(impacto.tipo).Congelar(3f)`.
+- La `Fila` tiene `BloquearPuesto`, `Bloqueado` y `HuecoMasCercano` para los conos; `ReservarHueco` ya no entrega huecos bloqueados.
 
 ### Para Héctor (HUD y audio)
 
-`CinturonHerramientas.Herramientas`, `.Actual`, evento `Cambiada`; en cada `Herramienta`: `ProgresoRecarga` (0–1, recarga circular), `Municion`, eventos `Usada`, `SinMunicion`, `MunicionCambiada`. Los sonidos se asignan en cada `HerramientaData` (`sonidoUso`, `sonidoVacio`, `sonidoRelleno`). `Herramienta.Impacto` (estático) sirve para la telemetría CSV.
-
-### Controles (vista isométrica)
-
-| Entrada | Acción |
-|---|---|
-| W A S D / flechas | Moverse |
-| Mouse | Apuntar (el personaje mira al punto del piso) |
-| Clic izquierdo | Usar herramienta |
-| 1–5 / rueda | Cambiar herramienta |
+`CinturonHerramientas.Herramientas`, `.Actual`, evento `Cambiada`; en cada `Herramienta`: `ProgresoRecarga` (0–1, recarga circular), `Municion`, eventos `Usada`, `SinMunicion`, `SinObjetivo` (conos sin hueco cerca), `MunicionCambiada`. Si el `HerramientaData` trae `sonidoUso`, la herramienta lo suena sola y `AudioPartida` no le pone otro encima. `Herramienta.Impacto` (estático) sirve para la telemetría CSV. Para la pantalla entre días: `Semana.Dia`, `Semana.NombreHoy`, `Semana.Dignidad`, `Semana.Reiniciar()` (semana nueva, sin mejoras).
 
 ## Estudiantes y fila (Saldaña)
 
@@ -200,12 +233,13 @@ Implementa la parte de Héctor del reparto del GDD (sección 14.3): el GameManag
 | `Scripts/Partida/Puntaje.cs` | Fórmulas del GDD 10: Efectividad, rango, bono de Dignidad, hora de almuerzo |
 | `Scripts/Partida/HUDPartida.cs` | HUD (reloj, barras, contadores, herramientas con recarga circular, Vergüenza e Intento sobre cada colado, flechas a colados fuera de pantalla, avisos) y pantallas de inicio, pausa y resultados |
 | `Scripts/Partida/UIFabrica.cs` | Arma la interfaz en código (uGUI), sin prefabs que choquen en Git |
-| `Scripts/Partida/AudioPartida.cs` | Sonidos en 2D: agua, megáfono, relleno, sin munición, expulsado, falso positivo, colado y timbre |
+| `Scripts/Partida/AudioPartida.cs` | Sonidos en 2D: agua, megáfono, relleno, sin munición, expulsado, falso positivo, colado y timbre (el silbato, la cámara y los conos traen su sonido en su `HerramientaData`) |
+| `Scripts/Partida/AmbientePartida.cs` | Ambiente de la plazoleta en loop: sube con el avance de la partida, baja en la pausa y se apaga con el timbre |
 | `Scripts/Partida/MarcadoresFila.cs` | Arte de la fila: zona caliente pintada en el piso, "TU PUESTO #40" y la puerta del restaurante |
 | `Scripts/Partida/MedidorRendimiento.cs` | FPS en pantalla (F3) e informe `Logs/rendimiento_*.txt` al terminar cada partida |
 | `Scripts/Partida/TelemetriaPartida.cs` | Telemetría CSV del GDD: `Logs/telemetria_*.csv` con cada cambio de estado e impacto |
 
-Los sonidos de `Assets/Audio` son sintetizados por nosotros (no tienen licencia de terceros).
+Los sonidos de `Assets/Audio` son sintetizados por nosotros, salvo el ambiente de la plazoleta (ver *Créditos de audio*).
 
 ### Cómo probarlo
 

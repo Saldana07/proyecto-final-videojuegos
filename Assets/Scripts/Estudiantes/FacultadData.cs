@@ -25,4 +25,20 @@ public class FacultadData : ScriptableObject
     public float velocidad = 1.8f;
     [Tooltip("Día de la semana en que aparece (1 = lunes).")]
     public int diaAparicion = 1;
+
+    [Header("Comportamiento especial (GDD 7.2)")]
+    [Tooltip("Derecho: si lo atacas sin Evidencia (foto de la cámara) \"argumenta\" y congela tu herramienta.")]
+    public bool argumentaSinEvidencia;
+    [Tooltip("Segundos que queda congelada la herramienta cuando argumenta.")]
+    public float segundosCongelar = 3f;
+    [Tooltip("Multiplica el tiempo de Aproximación. Salud: 0,3 (casi no se detiene antes del hueco).")]
+    [Range(0.05f, 1f)] public float multiplicadorAproximacion = 1f;
+    [Tooltip("Frase que grita en una burbuja al ser expulsado o al argumentar (GDD 12.4).")]
+    public string frase;
+    [Tooltip("Deportes: cuántos llegan juntos y se meten apretados uno detrás del otro.")]
+    [Min(1)] public int tamanoGrupo = 1;
+    [Tooltip("Administración: se cuela con un cómplice que ya está en la fila (GDD 7.1).")]
+    public bool usaComplice;
+    [Tooltip("Administración: si le aplican su resistencia (agua) se aleja y vuelve a intentar.")]
+    public bool vuelveAIntentar;
 }
