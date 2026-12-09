@@ -745,7 +745,13 @@ public class HUDPartida : MonoBehaviour
         destelloPaciencia.color = d;
         txtPaciencia.text = $"PACIENCIA DE LA FILA   <size=30><color=#{UIFabrica.Hex(Verde)}>{partida.Paciencia:0}</color></size>";
         barraEscandalo.fillAmount = partida.Escandalo / 100f;
-        txtEscandalo.text = $"ESCÁNDALO   <size=30><color=#{UIFabrica.Hex(Morado)}>{partida.Escandalo:0}</color></size>";
+        // Qué provoca el Escándalo: más colados y, desde cierto punto, el vigilante.
+        string efecto = "";
+        if (aliados != null && !aliados.VigilanteUsado && partida.Escandalo >= partida.Cfg.escandaloVigilante)
+            efecto = $"   <size=18><color=#{UIFabrica.Hex(Amarillo)}>Q·4 VIGILANTE</color></size>";
+        else if (partida.Escandalo >= 1f)
+            efecto = $"   <size=18><color=#{UIFabrica.Hex(Gris)}>+{partida.Cfg.ritmoExtraConEscandalo * partida.Escandalo:0} % COLADOS</color></size>";
+        Poner(txtEscandalo, $"ESCÁNDALO   <size=30><color=#{UIFabrica.Hex(Morado)}>{partida.Escandalo:0}</color></size>{efecto}");
 
         var s = partida.Stats;
         txtStats.text = s.infiltradosDelante > 0 ? $"FRUSTRADOS\nCOLADOS  <size=18>({s.infiltradosDelante} DELANTE)</size>\nDIGNIDAD" : "FRUSTRADOS\nCOLADOS\nDIGNIDAD";

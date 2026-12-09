@@ -44,6 +44,8 @@ public class FaseSpawn
 public class SpawnerEstudiantes : MonoBehaviour
 {
     public static System.Func<float> RelojExterno;
+    // Héctor: multiplica los segundos entre llegadas (el Escándalo los acorta). null = 1.
+    public static System.Func<float> MultiplicadorIntervalo;
     public static event System.Action<FaseSpawn> OnCambioFase;
 
     public Estudiante prefab;
@@ -90,6 +92,7 @@ public class SpawnerEstudiantes : MonoBehaviour
     static void ReiniciarEstaticos()
     {
         RelojExterno = null;
+        MultiplicadorIntervalo = null;
         OnCambioFase = null;
     }
 
@@ -113,14 +116,17 @@ public class SpawnerEstudiantes : MonoBehaviour
             FaseActual = fase;
             OnCambioFase?.Invoke(fase);
             if (fase.oleadaAlEmpezar > 0) LlegarGrupo(fase, fase.oleadaAlEmpezar);
-            if (!primera) proxima = t + fase.intervalo * Random.Range(0.8f, 1.2f);
+            if (!primera) proxima = t + Intervalo(fase);
         }
         if (t >= proxima)
         {
             LlegarGrupo(fase, Random.Range(fase.grupoMin, fase.grupoMax + 1));
-            proxima = t + fase.intervalo * Random.Range(0.8f, 1.2f);
+            proxima = t + Intervalo(fase);
         }
     }
+
+    float Intervalo(FaseSpawn fase) =>
+        fase.intervalo * Random.Range(0.8f, 1.2f) * (MultiplicadorIntervalo != null ? Mathf.Clamp(MultiplicadorIntervalo(), 0.2f, 2f) : 1f);
 
     FaseSpawn FaseEn(float t)
     {

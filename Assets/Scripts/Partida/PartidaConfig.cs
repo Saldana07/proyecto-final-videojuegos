@@ -25,6 +25,12 @@ public class PartidaConfig : ScriptableObject
     [Header("Escándalo (GDD 9)")]
     [Tooltip("Sube cada vez que un colado se asegura en la zona caliente.")]
     public float escandaloPorInfiltrado = 10f;
+    [Tooltip("Baja cada vez que frustras a un colado (expulsado o desistido): la fila se calma.")]
+    public float escandaloPorFrustrado = 5f;
+    [Tooltip("Con el Escándalo al tope los colados llegan este tanto más seguido (0,35 = 35 % más). Si nadie dice nada, más se animan.")]
+    [Range(0f, 1f)] public float ritmoExtraConEscandalo = 0.35f;
+    [Tooltip("Escándalo desde el que se puede llamar al vigilante (Q, 4).")]
+    public float escandaloVigilante = 50f;
 
     [Header("Dignidad (GDD 6)")]
     public int dignidadExpulsado = 10;

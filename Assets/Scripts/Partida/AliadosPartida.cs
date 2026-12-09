@@ -12,7 +12,7 @@ public enum TipoAliado { Sapo, Vendedor, Chismoso, Vigilante }
 //    fila, aunque la fila tape la vista, y revela como inocente al que vuelve del baño.
 //  · Vendedor de tinto (15 s): se estaciona y bloquea el paso; los colados lo tienen que rodear.
 //  · Chismoso (20 s): la Vergüenza que reciben los colados a su alrededor sube 50 % más.
-//  · Vigilante (1 vez, con el Escándalo lleno): saca a los colados que se están metiendo cerca.
+//  · Vigilante (1 vez, con Escándalo 50 o más): saca a los colados que se están metiendo cerca.
 // En la historia (GDD 2.1) son estudiantes de la fila que se unen a tu causa.
 public class AliadosPartida : MonoBehaviour
 {
@@ -82,11 +82,11 @@ public class AliadosPartida : MonoBehaviour
             activos.RemoveAt(i);
         }
 
-        // Una sola vez: el Escándalo llegó al tope y se puede llamar al vigilante.
-        if (!avisoVigilante && !VigilanteUsado && partida.Escandalo >= 100f)
+        // Una sola vez: el Escándalo ya alcanza para llamar al vigilante.
+        if (!avisoVigilante && !VigilanteUsado && partida.Escandalo >= Cfg.escandaloVigilante)
         {
             avisoVigilante = true;
-            Aviso?.Invoke("¡Escándalo al tope! Q y 4 para llamar al vigilante", true);
+            Aviso?.Invoke("¡La fila está que arde! Q y 4 para llamar al vigilante", true);
         }
 
         if (Time.time >= proximaRevision && Contar(TipoAliado.Sapo) > 0)
@@ -169,7 +169,7 @@ public class AliadosPartida : MonoBehaviour
         if (t == TipoAliado.Vigilante)
         {
             if (VigilanteUsado) return "ya vino hoy";
-            if (partida.Escandalo < 100f) return "llena el Escándalo";
+            if (partida.Escandalo < Cfg.escandaloVigilante) return $"con Escándalo {Cfg.escandaloVigilante:0}";
         }
         else if (t == TipoAliado.Sapo && Contar(t) >= Cfg.maxSapos) return $"máximo {Cfg.maxSapos}";
         else if (t != TipoAliado.Sapo && Contar(t) > 0) return "ya hay uno";

@@ -133,6 +133,8 @@ public class PartidaManager : MonoBehaviour
         }
         // El spawner de Saldaña usa este reloj: así se detiene en la intro, la pausa y el final.
         SpawnerEstudiantes.RelojExterno = () => Segundos;
+        // Con Escándalo los colados se animan y llegan más seguido (hasta ritmoExtraConEscandalo).
+        SpawnerEstudiantes.MultiplicadorIntervalo = () => 1f / (1f + Cfg.ritmoExtraConEscandalo * Escandalo / 100f);
         Time.timeScale = 0f;
         PermitirControl(false);
     }
@@ -161,6 +163,7 @@ public class PartidaManager : MonoBehaviour
     {
         if (Instancia == this) Instancia = null;
         SpawnerEstudiantes.RelojExterno = null;
+        SpawnerEstudiantes.MultiplicadorIntervalo = null;
         Time.timeScale = 1f;
     }
 
@@ -470,6 +473,7 @@ public class PartidaManager : MonoBehaviour
         Stats.expulsados++;
         Stats.dignidad += Cfg.dignidadExpulsado;
         ContarFrustrado(e);
+        CalmarEscandalo();
         string texto = $"¡Expulsado! +{Cfg.dignidadExpulsado}";
         if (e != null && e.EnZonaCaliente)
         {
@@ -485,6 +489,7 @@ public class PartidaManager : MonoBehaviour
         Stats.desistidos++;
         Stats.dignidad += Cfg.dignidadDesistido;
         ContarFrustrado(e);
+        CalmarEscandalo();
         Avisar(EventoPartida.Desistido, e, $"Desistió +{Cfg.dignidadDesistido}");
     }
 
@@ -528,6 +533,9 @@ public class PartidaManager : MonoBehaviour
         if (!primera) Evento?.Invoke(EventoPartida.CambioFase, null, fase.nombre);
         EstadisticasCambiadas?.Invoke();
     }
+
+    // Cada colado frustrado calma un poco a la fila.
+    void CalmarEscandalo() => Escandalo = Mathf.Max(0f, Escandalo - Cfg.escandaloPorFrustrado);
 
     void ContarFrustrado(Estudiante e)
     {
