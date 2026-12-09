@@ -72,6 +72,7 @@ El resto de los sonidos de `Assets/Audio` son sintetizados por el equipo.
 | Clic izquierdo | Usar herramienta |
 | Clic derecho | Poner conos sobre el hueco que señala el mouse |
 | 1–3 / rueda | Cambiar entre las 3 herramientas elegidas |
+| Q, luego 1–4 | Menú de aliados: contratar Sapo, vendedor de tinto, chismoso o vigilante |
 | Esc / P | Pausa |
 
 ## Estructura del proyecto
@@ -231,7 +232,8 @@ Implementa la parte de Héctor del reparto del GDD (sección 14.3): el GameManag
 | `Scripts/Partida/PartidaManager.cs` | GameManager: intro → jugando → pausa → terminada. Reloj de 240 s, fases, Paciencia, Escándalo, Dignidad, derrota y timbre. Escucha los eventos del `Estudiante` (contrato 14.4) y le da el reloj al spawner de Saldaña |
 | `Scripts/Partida/PartidaConfig.cs` | ScriptableObject con todo el balance de la partida (`Assets/Datos/Partida/PartidaConfig`) |
 | `Scripts/Partida/Puntaje.cs` | Fórmulas del GDD 10: Efectividad, rango, bono de Dignidad, hora de almuerzo |
-| `Scripts/Partida/HUDPartida.cs` | HUD (reloj, barras, contadores, herramientas con recarga circular, Vergüenza e Intento sobre cada colado, flechas a colados fuera de pantalla, avisos) y pantallas de inicio, pausa y resultados |
+| `Scripts/Partida/HUDPartida.cs` | HUD (reloj, barras, contadores, herramientas con recarga circular, Vergüenza e Intento sobre cada colado, flechas a colados fuera de pantalla, avisos, menú de aliados) y pantallas de inicio, pausa y resultados |
+| `Scripts/Partida/AliadosPartida.cs` | Aliados de la fila (GDD 9): menú con Q, se pagan con Dignidad. El `PartidaManager` lo agrega solo al empezar |
 | `Scripts/Partida/UIFabrica.cs` | Arma la interfaz en código (uGUI), sin prefabs que choquen en Git |
 | `Scripts/Partida/AudioPartida.cs` | Sonidos en 2D: agua, megáfono, relleno, sin munición, expulsado, falso positivo, colado y timbre (el silbato, la cámara y los conos traen su sonido en su `HerramientaData`) |
 | `Scripts/Partida/AmbientePartida.cs` | Ambiente de la plazoleta en loop: sube con el avance de la partida, baja en la pausa y se apaga con el timbre |
@@ -266,10 +268,23 @@ Tienes parcial a la 1:00 p. m. y para llegar comido debes **servirte antes de la
 
 Los textos de cada día y la hora límite están en `PartidaConfig` (`historiaSemana`, `minutoLimiteParcial`).
 
+### Aliados (GDD 9)
+
+Durante la partida, **Q** abre el menú (arriba a la derecha, debajo de las estadísticas) y **1–4** contratan; mientras está abierto, esas teclas no cambian de herramienta. Se pagan con Dignidad: primero la ganada hoy y luego la guardada de días anteriores.
+
+| Aliado | Costo | Qué hace |
+|---|---|---|
+| Sapo | 30 | Se para al lado de la fila junto a ti y dura toda la partida (máx. 2). Pone un **!** verde sobre los colados a 4 m y avisa cuando el que llega es el que volvió del baño |
+| Vendedor de tinto | 20 | 15 s parqueado delante de ti: bloquea el paso (NavMeshObstacle) y los colados tienen que rodearlo |
+| Chismoso | 25 | 20 s: la Vergüenza que reciben los colados a 3,5 m sube 50 % más |
+| Vigilante | 80 | Solo con el Escándalo en 100 y una vez por partida: saca a los colados que se están metiendo a 6 m y deja el Escándalo en 0 |
+
+Costos, duraciones y radios están en `PartidaConfig` (sección *Aliados*). Para el chismoso y el vigilante el `Estudiante` de Saldaña tiene dos ganchos pequeños: `Estudiante.MultiplicadorVerguenza` y `LlegaElVigilante()`. Por ahora los aliados son figuras simples (cápsula o caja con su letrero).
+
 ### Reglas implementadas (GDD 6 y 10)
 
 - **Paciencia** empieza en 100: −15 por falso positivo, −5 por actuar sobre un Asegurado, +2 por expulsar a un colado que iba a la zona caliente. En 0 la fila **te saca a ti**: derrota.
-- **Escándalo** +10 por cada colado que se asegura en la zona caliente (el Vigilante queda para después del 30 %).
+- **Escándalo** +10 por cada colado que se asegura en la zona caliente. Lleno (100) permite llamar al Vigilante, que lo deja en 0.
 - **Dignidad** +10 por expulsado, +5 por desistido y el bono del rango al final (S 100, A 60, B 30, C 10).
 - **Efectividad** = frustrados / (frustrados + infiltrados) × 100 − 5 × falsos positivos. **Rango** S (≥ 95 % y 0 falsos positivos), A ≥ 85, B ≥ 70, C ≥ 50, D.
 - **Hora de almuerzo** = 0,5 min × (puesto + infiltrados delante). El protagonista es el #40 (puesto 11 de la fila + 29 que ya van adentro).
