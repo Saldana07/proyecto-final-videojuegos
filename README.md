@@ -255,9 +255,16 @@ Los sonidos de `Assets/Audio` son sintetizados por nosotros, salvo el ambiente d
 | F5 *(depuración)* | Terminar la partida ya (timbre) |
 | F6 / F7 *(depuración)* | Usar la herramienta actual contra el colado / el inocente más cercano (si está a tiro) |
 
-### Historia de apertura (GDD 2.1)
+### Historia de la semana (GDD 2.1)
 
-Tienes parcial a la 1:00 p. m. y para llegar comido debes **servirte antes de las 12:30**; eres el #40 de la fila y cada colado que entra delante te retrasa 30 s. Antes de la pantalla de reglas salen cinco viñetas mientras la cámara recorre la fila (clic o Enter avanza, Esc salta; solo se ven la primera vez de cada sesión). Durante la partida, bajo el reloj, el HUD muestra a qué hora te servirías (verde, amarillo o rojo según el límite), y los resultados dicen si llegaste a tiempo al parcial. Los textos de las viñetas y la hora límite están en `PartidaConfig` (`historiaApertura`, `minutoLimiteParcial`).
+Tienes parcial a la 1:00 p. m. y para llegar comido debes **servirte antes de las 12:30**; eres el #40 de la fila y cada colado que entra delante te retrasa 30 s.
+
+- **Al empezar cada día** salen sus viñetas mientras la cámara recorre la fila (clic o Enter avanza, Esc salta). Lunes: la premisa; martes: Administración vende puestos y llega el silbato; miércoles: Derecho exige pruebas y llega la cámara; jueves: Salud llega de afán y llegan los conos; viernes: el Rey del Colado. Cada día se ven una sola vez: si la fila te saca y repites el día, van directo a las reglas.
+- **En la pantalla de reglas** sale el día de hoy y solo las facultades que ya aparecieron (las de hoy, marcadas como NUEVA).
+- **Durante la partida** el reloj muestra el día y la fase, y debajo a qué hora te servirías (verde, amarillo o rojo según el límite). El colado fotografiado con la cámara lleva la marca EVIDENCIA.
+- **En los resultados** sale si llegaste a tiempo al parcial y la tarjeta de cierre del día (lo que descubriste y qué viene mañana).
+
+Los textos de cada día y la hora límite están en `PartidaConfig` (`historiaSemana`, `minutoLimiteParcial`).
 
 ### Reglas implementadas (GDD 6 y 10)
 
