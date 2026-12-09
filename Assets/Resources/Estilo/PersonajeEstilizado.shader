@@ -1,9 +1,12 @@
 // Estilo de "¡No te me colés!" (arte, Héctor): PBR estilizado al estilo Fortnite para personajes.
 //  · Colores más vivos (saturación) y sin negros ni blancos puros.
-//  · Degradado vertical: los pies un poco más oscuros y fríos, para anclar al personaje al piso.
-//  · Luz del sol suave (envuelta) y sombras teñidas de azul en lugar de grises.
-//  · Contorno iluminado (Fresnel / rim light) que despega la silueta del fondo.
+//  · Degradado vertical opcional en los pies (_TintePies; blanco = apagado).
+//  · Luz del sol suave (envuelta). La sombra se compensa con un tono cálido: la fila está bajo el
+//    techo y ahí solo ilumina el cielo (azul en el estilo); así se ve el color real de ropa y piel.
+//  · Contorno iluminado (Fresnel / rim light) cálido y suave que despega la silueta del fondo.
 // Solo usa la luz principal (el sol); proyecta y recibe sombras.
+// Los valores por defecto son los que ajustó Saldaña viendo el juego: los usan TODOS los personajes
+// (protagonista, estudiantes, aliados, globo). Para retocar el look, cambiarlos aquí y solo aquí.
 Shader "NoTeMeColes/PersonajeEstilizado"
 {
     Properties
@@ -11,15 +14,15 @@ Shader "NoTeMeColes/PersonajeEstilizado"
         [MainTexture] _BaseMap ("Textura", 2D) = "white" {}
         [MainColor] _BaseColor ("Color", Color) = (1, 1, 1, 1)
         _Saturacion ("Saturación", Range(0, 2)) = 1.25
-        _Brillo ("Brillo de la textura", Range(0.5, 2)) = 1.08
-        _TintePies ("Tinte de los pies", Color) = (0.72, 0.78, 0.95, 1)
+        _Brillo ("Brillo de la textura", Range(0.5, 2)) = 1.15
+        _TintePies ("Tinte de los pies", Color) = (1, 1, 1, 1)
         _AlturaDegradado ("Altura del degradado (m)", Float) = 1.7
         _Envoltura ("Suavidad de la luz", Range(0, 1)) = 0.45
-        _ColorSombra ("Color de la sombra", Color) = (0.62, 0.68, 0.95, 1)
+        _ColorSombra ("Color de la sombra", Color) = (1.45, 1.15, 0.88, 1)
         _Especular ("Brillo especular", Range(0, 1)) = 0.12
-        _ColorContorno ("Color del contorno", Color) = (0.85, 0.92, 1, 1)
+        _ColorContorno ("Color del contorno", Color) = (1, 0.97, 0.92, 1)
         _PotenciaContorno ("Potencia del contorno", Range(1, 10)) = 3.5
-        _IntensidadContorno ("Intensidad del contorno", Range(0, 2)) = 0.4
+        _IntensidadContorno ("Intensidad del contorno", Range(0, 2)) = 0.2
     }
 
     SubShader
