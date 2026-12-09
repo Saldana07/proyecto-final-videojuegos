@@ -71,11 +71,11 @@ public class SeleccionHerramientas : MonoBehaviour
     void AlEstado(EstadoPartida estado)
     {
         if (canvas != null) canvas.SetActive(estado == EstadoPartida.Intro && (partida == null || partida.EnPreparacion));
-        // GDD 10.3: si la fila te expulsa se repite el día; si sobrevives al timbre, pasa al siguiente.
+        // GDD 10.3: si la fila te expulsa o llegas tarde al parcial se repite el día; si no, pasa al siguiente.
         if (estado == EstadoPartida.Terminada && partida != null && !partida.ModoPruebaRendimiento)
         {
             Semana.Dignidad += partida.Stats.dignidad;   // se guarda aunque se repita el día
-            if (!partida.Derrota) Semana.Avanzar();
+            if (!partida.PierdeElDia) Semana.Avanzar();
         }
         if (estado == EstadoPartida.Jugando && cinturon != null && !equipado)
         {

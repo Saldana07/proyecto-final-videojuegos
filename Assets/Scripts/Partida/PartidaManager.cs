@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 public enum EstadoPartida { Intro, Jugando, Pausa, Terminada }
 
 // Tipos de lo que pasa en la partida, para el HUD (avisos) y el audio.
-public enum EventoPartida { Expulsado, Desistido, Infiltrado, FalsoPositivo, SobreAsegurado, CambioFase, Timbre, Derrota }
+public enum EventoPartida { Expulsado, Desistido, Infiltrado, FalsoPositivo, SobreAsegurado, CambioFase, Timbre, Derrota, VasTarde }
 
 // Lo que pasó en una partida: alimenta el HUD y la pantalla de resultados (GDD 10.1).
 [Serializable]
@@ -52,6 +52,11 @@ public class PartidaManager : MonoBehaviour
     public float Paciencia { get; private set; }
     public float Escandalo { get; private set; }
     public bool Derrota { get; private set; }
+    // Con los colados que se metieron delante se sirvió después de la hora límite: llegó tarde al
+    // parcial (GDD 2.1). Como la derrota, el día no cuenta y se repite.
+    public bool LlegoTarde { get; private set; }
+    public bool PierdeElDia => Derrota || LlegoTarde;
+    bool avisoTarde;
     public string FaseActual { get; private set; } = "";
     public EstadisticasPartida Stats { get; private set; } = new EstadisticasPartida();
     public ResultadoPartida Resultado { get; private set; }
@@ -338,7 +343,7 @@ public class PartidaManager : MonoBehaviour
     }
 
     // Ganó el último día (viernes): se completó la semana.
-    public bool SemanaCompletada => Estado == EstadoPartida.Terminada && !Derrota && Semana.EsUltimoDia(Dia);
+    public bool SemanaCompletada => Estado == EstadoPartida.Terminada && !PierdeElDia && Semana.EsUltimoDia(Dia);
 
     // Botón de los resultados: siguiente día, repetir el día perdido o, si se completó la semana,
     // empezar una semana nueva desde el lunes.
@@ -368,6 +373,7 @@ public class PartidaManager : MonoBehaviour
     {
         if (Estado == EstadoPartida.Terminada) return;
         Derrota = derrota;
+        LlegoTarde = !derrota && MinutoServidoEstimado > Cfg.minutoLimiteParcial;
         Time.timeScale = 0f;     // GDD 10: se congela la acción
         PermitirControl(false);
         Resultado = ResultadoPartida.Calcular(Stats, Cfg, PuestoJugador, derrota, fila);
@@ -507,6 +513,12 @@ public class PartidaManager : MonoBehaviour
         Stats.infiltradosPorFacultad.TryGetValue(fac, out int n);
         Stats.infiltradosPorFacultad[fac] = n + 1;
         Avisar(EventoPartida.Infiltrado, e, delante ? "¡Se coló delante de ti!" : "Se coló detrás de ti");
+        // Una vez por partida: con estos colados ya no alcanzas a servirte antes del parcial.
+        if (delante && !avisoTarde && MinutoServidoEstimado > Cfg.minutoLimiteParcial)
+        {
+            avisoTarde = true;
+            Evento?.Invoke(EventoPartida.VasTarde, null, "¡Ya vas tarde para el parcial!");
+        }
     }
 
     public void AlFalsoPositivo(Estudiante e)

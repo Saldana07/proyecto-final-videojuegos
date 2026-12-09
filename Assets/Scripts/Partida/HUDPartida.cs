@@ -426,7 +426,7 @@ public class HUDPartida : MonoBehaviour
         diaReglas = dia;
         var cfg = partida != null ? partida.Cfg : null;
         if (objetivoIntro != null && cfg != null)
-            objetivoIntro.text = $"Sírvete antes de las {Puntaje.Hora(cfg.minutoLimiteParcial)} · eres el #{partida.PuestoJugador} de la fila · cada colado delante te atrasa {(cfg.minutosPorPersona * 60f):0} s";
+            objetivoIntro.text = $"Sírvete antes de las {Puntaje.Hora(cfg.minutoLimiteParcial)} o repites el día · eres el #{partida.PuestoJugador} de la fila · cada colado delante te atrasa {(cfg.minutosPorPersona * 60f):0} s";
         if (textoGuia != null) textoGuia.text = TextoPestana(pestana, dia, cfg);
     }
 
@@ -442,7 +442,7 @@ public class HUDPartida : MonoBehaviour
                 if (cfg != null)
                     sb.Append("Servirte antes de las ").Append(Puntaje.Hora(cfg.minutoLimiteParcial))
                       .Append(" para llegar comido al parcial de la 1:00. Cada colado que se mete delante de ti te retrasa ")
-                      .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s.\n\n");
+                      .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s. Si te sirves tarde, repites el día.\n\n");
                 sb.Append(Titular("LA REGLA DE ORO"));
                 sb.Append("Un colado solo es vulnerable mientras se mete: anillo <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">amarillo</color> (se acerca) o ");
                 sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Cuando ya quedó adentro, es intocable.\n\n");
@@ -961,6 +961,9 @@ public class HUDPartida : MonoBehaviour
             case EventoPartida.Derrota:
                 Banner(texto, tipo == EventoPartida.Derrota ? Rojo : Amarillo);
                 return;
+            case EventoPartida.VasTarde:
+                Banner(texto, Rojo, 3f);
+                return;
         }
         if (e == null) return;
         Color c = tipo == EventoPartida.Expulsado ? Verde
@@ -1061,11 +1064,12 @@ public class HUDPartida : MonoBehaviour
         if (r == null) return;
         bool completa = partida.SemanaCompletada;
         finTitulo.text = partida.Derrota ? "¡La fila se hartó y te sacaron!"
+                       : partida.LlegoTarde ? "¡Llegaste tarde al parcial!"
                        : completa ? "¡SEMANA COMPLETADA!"
                        : "¡Sonó el timbre de las 12:00!";
-        finTitulo.color = partida.Derrota ? Rojo : completa ? Verde : Amarillo;
+        finTitulo.color = partida.PierdeElDia ? Rojo : completa ? Verde : Amarillo;
         if (finBoton != null)
-            finBoton.text = partida.Derrota ? $"Repetir el {partida.NombreDia.ToLowerInvariant()} (R)"
+            finBoton.text = partida.PierdeElDia ? $"Repetir el {partida.NombreDia.ToLowerInvariant()} (R)"
                           : completa ? "Nueva semana (R)"
                           : $"Ir al {Semana.Nombre(partida.Dia + 1).ToLowerInvariant()} (R)";
         finRango.text = r.rango == Puntaje.RangoDerrota ? "X" : r.rango;
@@ -1096,7 +1100,9 @@ public class HUDPartida : MonoBehaviour
         var historia = partida.HistoriaHoy;
         finHistoria.text = partida.Derrota
             ? $"La fila te da otra oportunidad: repites el {partida.NombreDia.ToLowerInvariant()}."
-            : historia != null ? historia.cierre : "";
+            : partida.LlegoTarde
+                ? $"Se te metieron demasiados delante: repites el {partida.NombreDia.ToLowerInvariant()}."
+                : historia != null ? historia.cierre : "";
     }
 }
 

@@ -60,8 +60,9 @@ public class PartidaConfig : ScriptableObject
     [Header("Resultados (GDD 10)")]
     [Tooltip("Puntos de Efectividad que resta cada falso positivo.")]
     public float penalEfectividadPorFalso = 5f;
-    [Tooltip("Minutos que tarda cada persona en entrar y servirse.")]
-    public float minutosPorPersona = 0.5f;
+    [Tooltip("Minutos que tarda cada persona en entrar y servirse. Con 0,6 y el puesto #40 te sirves a las 12:24 " +
+             "sin colados: unos 10 colados delante te hacen llegar tarde al parcial (y repetir el día).")]
+    public float minutosPorPersona = 0.6f;
     [Tooltip("Personas que ya van más adelante, dentro del edificio, y no se ven en la fila. " +
              "Con 29 y el puesto 11 de la fila, el protagonista es el #40 del GDD.")]
     public int personasMasAdelante = 29;
