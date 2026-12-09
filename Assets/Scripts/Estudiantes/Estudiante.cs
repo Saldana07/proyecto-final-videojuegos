@@ -38,6 +38,8 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     public int Puesto { get; private set; } = -1;        // puesto reservado u ocupado en la fila
     public bool EnZonaCaliente => Fila.Instancia != null && Puesto >= 0 && Fila.Instancia.EsZonaCaliente(Puesto);
     public float MultiplicadorVentana { get; set; } = 1f; // Estampida: 0,7 (ventanas 30 % más cortas)
+    // Aliados de Héctor: el chismoso hace que la Vergüenza suba más a su alrededor (null = sin efecto).
+    public static System.Func<Estudiante, float> MultiplicadorVerguenza;
     // Lo fotografió la cámara de Carlos: va más lento y Derecho ya no puede argumentar (GDD 7.2).
     public bool TieneEvidencia { get; private set; }
     // Deportes: el grupo con el que llegó (null = llegó solo).
@@ -257,7 +259,8 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         // El silbato rompe el trato aunque no sea el counter del colado.
         if (Trato != null && impacto.rompeTratos) { RomperTrato(); return; }
 
-        Verguenza = Mathf.Min(100f, Verguenza + impacto.verguenza);
+        float mult = MultiplicadorVerguenza != null ? MultiplicadorVerguenza(this) : 1f;
+        Verguenza = Mathf.Min(100f, Verguenza + impacto.verguenza * mult);
         if (Verguenza >= 100f) { Expulsar(impacto.origen); return; }
         if (impacto.marcaEvidencia && !TieneEvidencia)
         {
@@ -518,6 +521,15 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         Vector3 conos = Fila.Instancia != null && Puesto >= 0 ? Fila.Instancia.Posicion(Puesto) : transform.position + transform.forward;
         if (facultad != null && facultad.counter == TipoHerramienta.Conos) Expulsar(conos); // Salud: no alcanza a frenar
         else Desistir();
+    }
+
+    // Aliados de Héctor: el vigilante saca al colado que se está metiendo. true si lo sacó.
+    public bool LlegaElVigilante(Vector3 desde)
+    {
+        if (!Vulnerable) return false;
+        Expulsar(desde);
+        Decir("¡Uy, el vigilante!");
+        return true;
     }
 
     // Muestra una frase corta encima del estudiante.
