@@ -14,11 +14,11 @@ public class HerramientaData : ScriptableObject
     [Range(0, 4)] public int diaDesbloqueo = 0;
 
     [Header("Alcance")]
-    [Tooltip("Metros. Agua: 3, Megáfono: 5.")]
+    [Tooltip("Metros. Globos de agua: hasta dónde se lanzan (6). Grito: 5.")]
     public float alcance = 3f;
     [Tooltip("Apertura TOTAL del cono en grados (solo megáfono: 45).")]
     [Range(0f, 360f)] public float aperturaCono = 45f;
-    [Tooltip("Grosor del chorro para el SphereCast (solo agua).")]
+    [Tooltip("Agua: radio de la salpicadura del globo. Cámara: grosor del rayo.")]
     public float radioRayo = 0.35f;
     [Tooltip("Capas que puede alcanzar. Si queda en Nothing se usa la capa Estudiante.")]
     public LayerMask capaObjetivos;
@@ -51,6 +51,8 @@ public class HerramientaData : ScriptableObject
     public AudioClip sonidoUso;
     public AudioClip sonidoVacio;
     public AudioClip sonidoRelleno;
+    [Tooltip("Suena cuando lo lanzado llega a su objetivo (splash del globo de agua).")]
+    public AudioClip sonidoImpacto;
     [Range(0f, 1f)] public float volumen = 1f;
     [Tooltip("Material del efecto provisional (línea del chorro / cono).")]
     public Material materialEfecto;

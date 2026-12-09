@@ -13,17 +13,17 @@ MonoBehaviour:
   m_Name: Agua
   m_EditorClassIdentifier: Assembly-CSharp::HerramientaData
   tipo: 0
-  nombre: Botella de agua
-  icono: {fileID: 0}
+  nombre: Globos de agua
+  icono: {fileID: 21300000, guid: 2534ade244b9da044b2961c6b0635c70, type: 3}
   color: {r: 0.3, g: 0.7, b: 1, a: 1}
   diaDesbloqueo: 0
-  alcance: 3
+  alcance: 6
   aperturaCono: 45
-  radioRayo: 0.35
+  radioRayo: 0.9
   capaObjetivos:
     serializedVersion: 2
     m_Bits: 0
-  recarga: 0.4
+  recarga: 0.8
   municionMax: 6
   duracionEfecto: 0
   segundosPorRelleno: 0.4
@@ -33,15 +33,16 @@ MonoBehaviour:
   rompeTratos: 0
   marcaEvidencia: 0
   ralentizar: 0
-  sonidoUso: {fileID: 0}
+  sonidoUso: {fileID: 8300000, guid: d9b4f197e44d46499b2b427158963180, type: 3}
   sonidoVacio: {fileID: 0}
   sonidoRelleno: {fileID: 0}
+  sonidoImpacto: {fileID: 8300000, guid: 224e1b1de14e4a78ae3fe09411499ecb, type: 3}
   volumen: 1
   materialEfecto: {fileID: 2100000, guid: d42ac14090776ec47bfd6d3248441445, type: 2}
   efectoPrefab: {fileID: 0}
   mejoras:
-  - nombre: "Agua a presi\xF3n"
-    descripcion: +2 m de alcance
+  - nombre: Brazo de lanzador
+    descripcion: "Lanza 2 m m\xE1s lejos"
     costo: 40
     alcance: 2
     apertura: 0
@@ -49,8 +50,8 @@ MonoBehaviour:
     municion: 0
     frenar: 0
     duracion: 0
-  - nombre: Botella grande
-    descripcion: +3 cargas
+  - nombre: Bolsa grande
+    descripcion: "+3 globos"
     costo: 30
     alcance: 0
     apertura: 0
