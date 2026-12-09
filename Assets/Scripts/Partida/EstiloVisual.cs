@@ -6,8 +6,9 @@ using UnityEngine.Rendering.Universal;
 // Estilo visual del juego (arte, Héctor): PBR estilizado parecido a Fortnite.
 //  · Sol cálido y cielo azul: las sombras quedan azuladas, nunca grises ni negras.
 //  · Posproceso: tonemapping ACES, colores más vivos, bloom suave y sombras frías.
-//  · Personajes (protagonista, estudiantes y aliados) con el shader NoTeMeColes/PersonajeEstilizado:
-//    colores saturados, pies más oscuros, luz suave y contorno iluminado.
+//  · Personajes (protagonista, estudiantes, aliados y globo) con el shader NoTeMeColes/PersonajeEstilizado:
+//    colores vivos, luz suave, sombra cálida (bajo el techo) y contorno iluminado. Todos usan los
+//    mismos valores (los del shader), así se ven iguales.
 // Todo se aplica al empezar, sobre una copia del perfil del Volume: los assets no se modifican.
 // El PartidaManager lo agrega solo.
 public class EstiloVisual : MonoBehaviour

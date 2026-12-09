@@ -25,6 +25,12 @@ public class PartidaConfig : ScriptableObject
     [Header("Escándalo (GDD 9)")]
     [Tooltip("Sube cada vez que un colado se asegura en la zona caliente.")]
     public float escandaloPorInfiltrado = 10f;
+    [Tooltip("Baja cada vez que frustras a un colado (expulsado o desistido): la fila se calma.")]
+    public float escandaloPorFrustrado = 5f;
+    [Tooltip("Con el Escándalo al tope los colados llegan este tanto más seguido (0,35 = 35 % más). Si nadie dice nada, más se animan.")]
+    [Range(0f, 1f)] public float ritmoExtraConEscandalo = 0.35f;
+    [Tooltip("Escándalo desde el que se puede llamar al vigilante (Q, 4).")]
+    public float escandaloVigilante = 50f;
 
     [Header("Dignidad (GDD 6)")]
     public int dignidadExpulsado = 10;
@@ -46,14 +52,17 @@ public class PartidaConfig : ScriptableObject
     [Tooltip("Metros alrededor del chismoso en los que la Vergüenza sube más.")]
     public float radioChismoso = 3.5f;
     public float multiplicadorChismoso = 1.5f;
+    [Tooltip("Vergüenza por segundo que el chisme le sube a los colados con anillo cerca del chismoso (sin usar herramientas).")]
+    public float verguenzaChismoso = 35f;
     [Tooltip("Metros alrededor del vigilante en los que saca a los colados.")]
     public float radioVigilante = 6f;
 
     [Header("Resultados (GDD 10)")]
     [Tooltip("Puntos de Efectividad que resta cada falso positivo.")]
     public float penalEfectividadPorFalso = 5f;
-    [Tooltip("Minutos que tarda cada persona en entrar y servirse.")]
-    public float minutosPorPersona = 0.5f;
+    [Tooltip("Minutos que tarda cada persona en entrar y servirse. Con 0,6 y el puesto #40 te sirves a las 12:24 " +
+             "sin colados: unos 10 colados delante te hacen llegar tarde al parcial (y repetir el día).")]
+    public float minutosPorPersona = 0.6f;
     [Tooltip("Personas que ya van más adelante, dentro del edificio, y no se ven en la fila. " +
              "Con 29 y el puesto 11 de la fila, el protagonista es el #40 del GDD.")]
     public int personasMasAdelante = 29;
@@ -67,13 +76,18 @@ public class PartidaConfig : ScriptableObject
         new HistoriaDia
         {
             nombre = "Lunes",
+            // Historieta: cada viñeta tiene su imagen en Resources/Historia/Lunes/01…09.
             vinetas = new[]
             {
-                "Lunes, 9:58 a. m.\nLlevas media hora en la fila. Eres el #40.",
-                "El viernes pasado se te colaron veinticinco.\nTe serviste a las 12:33 y llegaste tarde al parcial de la 1:00.",
-                "Un estudiante de Sistemas se mete delante de ti mirando el celular.\n—¡Oiga, la fila es atrás!\nSe va avergonzado.",
-                "La fila aplaude. La del #41 te dice:\n—Yo te cuido la maleta. Tú cuídanos la fila.",
-                "Tienes una bolsa de globos de agua, buena garganta para gritar y dos horas.\nSírvete antes de las 12:30.",
+                "Universidad del Valle, Cali.\nLunes, 9:58 a. m.",
+                "Llevas media hora en la fila. Eres el #40.\nA la 1:00 tienes parcial.",
+                "El viernes pasado se te colaron veinticinco.\nTe serviste a las 12:39… y llegaste tarde al parcial.",
+                "Y hoy, otra vez: uno de Sistemas se mete delante de ti, fingiendo una llamada.",
+                "—¡Oiga! ¡La fila es atrás!",
+                "—¡Estaba en una llamada!\nY se va, muerto de la vergüenza.",
+                "La fila aplaude. La del #41 te dice:\n—Yo te guardo el puesto. Tú cuídanos la fila.",
+                "Los de Sistemas llegan con audífonos y el celular: con un GRITO se van.\nLos de Artes se tapan con maquetas: un GLOBO DE AGUA y se acabó.",
+                "Tienes una bolsa de globos de agua, buena garganta y dos horas.\nSírvete antes de las 12:30.",
             },
             cierre = "La fila ya habla de ti. El miércoles: dicen que los de Salud llegan de afán y no frenan.",
         },
@@ -111,6 +125,8 @@ public class PartidaConfig : ScriptableObject
 }
 
 // Historia de un día (GDD 2.1): viñetas antes de la pantalla de reglas y tarjeta de cierre.
+// Si existe Resources/Historia/<nombre>/01, 02… (16:9), cada viñeta se ve como historieta a
+// pantalla completa con su texto abajo; si no, el texto va sobre la escena del juego.
 [System.Serializable]
 public class HistoriaDia
 {
@@ -118,4 +134,7 @@ public class HistoriaDia
     [TextArea(2, 4)] public string[] vinetas;
     [Tooltip("Lo que descubriste hoy y qué viene mañana; sale en los resultados si sonó el timbre.")]
     [TextArea(2, 3)] public string cierre;
+
+    // Imagen de la viñeta 'paso' (0 = la primera), o null si no hay.
+    public Texture2D Imagen(int paso) => Resources.Load<Texture2D>($"Historia/{nombre}/{paso + 1:00}");
 }

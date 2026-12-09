@@ -2,7 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Megáfono (GDD 8, tecla 2): cono medio de 5 m y 45°, +60 Vergüenza a todos
-// los que queden dentro, recarga de 10 s. Un cono también puede atrapar inocentes.
+// los que queden dentro, recarga de 10 s. Un cono también puede atrapar inocentes: si el grito
+// alcanzó a un colado con anillo, los inocentes de al lado no restan Paciencia (ImpactarArea).
 // Detección: Physics.OverlapSphere del alcance + filtro por ángulo en el plano.
 public class Megafono : Herramienta
 {
@@ -26,9 +27,7 @@ public class Megafono : Herramienta
         // El cono es horizontal: no importa si se mira un poco arriba o abajo.
         direccion.y = 0f;
         direccion = direccion.sqrMagnitude > 1e-4f ? direccion.normalized : (usuario != null ? usuario.transform.forward : Vector3.forward);
-        var alcanzados = new HashSet<IReceptorHerramienta>();
-        foreach (var c in EnCono(origen, direccion, datos.alcance, datos.aperturaCono, datos.MascaraObjetivos))
-            Impactar(c, origen, usuario, alcanzados);
+        ImpactarArea(EnCono(origen, direccion, datos.alcance, datos.aperturaCono, datos.MascaraObjetivos), origen, origen, usuario);
 
         Vector3 piso = new Vector3(origen.x, usuario != null ? usuario.transform.position.y + 0.05f : origen.y, origen.z);
         EfectosHerramienta.Cono(piso, direccion, datos.alcance, datos.aperturaCono, datos.color, 0.25f, datos.materialEfecto);

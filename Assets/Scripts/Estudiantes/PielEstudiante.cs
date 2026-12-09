@@ -156,25 +156,11 @@ public class PielEstudiante : MonoBehaviour
     {
         if (tex == null) return null;
         if (materiales.TryGetValue(tex, out var m) && m != null) return m;
+        // La sombra cálida (la fila está bajo el techo y ahí solo ilumina el cielo azul del estilo)
+        // ahora viene por defecto en el shader PersonajeEstilizado, igual para todos los personajes.
         m = EstiloVisual.MaterialPersonaje(tex, nombre);
-        if (m != null)
-        {
-            // La fila está bajo el techo: ahí solo los ilumina el cielo, que en el estilo es azul
-            // y el shader además tiñe la sombra de azul. Para los estudiantes se compensa con una
-            // sombra cálida, así se ve el color real de la ropa y la piel.
-            Poner(m, "_ColorSombra", new Color(1.45f, 1.15f, 0.88f));
-            Poner(m, "_TintePies", Color.white);
-            Poner(m, "_ColorContorno", new Color(1f, 0.97f, 0.92f));
-            if (m.HasProperty("_IntensidadContorno")) m.SetFloat("_IntensidadContorno", 0.2f);
-            if (m.HasProperty("_Brillo")) m.SetFloat("_Brillo", 1.15f);
-        }
         materiales[tex] = m;
         return m;
-    }
-
-    static void Poner(Material m, string propiedad, Color c)
-    {
-        if (m.HasProperty(propiedad)) m.SetColor(propiedad, c);
     }
 
     void IniciarAnimacion(GameObject go)

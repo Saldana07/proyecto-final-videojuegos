@@ -249,7 +249,7 @@ Implementa la parte de Héctor del reparto del GDD (sección 14.3): el GameManag
 | `Scripts/Partida/AudioPartida.cs` | Sonidos en 2D: agua, megáfono, relleno, sin munición, expulsado, falso positivo, colado y timbre (el silbato, la cámara y los conos traen su sonido en su `HerramientaData`) |
 | `Scripts/Partida/AmbientePartida.cs` | Ambiente de la plazoleta en loop: sube con el avance de la partida, baja en la pausa y se apaga con el timbre |
 | `Scripts/Partida/EstiloVisual.cs` | Estilo visual tipo Fortnite (PBR estilizado): sol cálido, cielo azul, posproceso (ACES, saturación, bloom, sombras frías) y el shader de personajes |
-| `Resources/Estilo/PersonajeEstilizado.shader` | Shader de personajes: colores vivos, pies más oscuros, luz suave, sombras azuladas y contorno iluminado (rim light) |
+| `Resources/Estilo/PersonajeEstilizado.shader` | Shader de todos los personajes (protagonista, estudiantes, aliados, globo): colores vivos, luz suave, sombra cálida para que bajo el techo se vea el color real de la ropa y contorno iluminado (rim light). Sus valores por defecto son el look del juego: se retoca solo ahí |
 | `Scripts/Partida/ModeloJugador.cs` | Modelo 3D del protagonista (24 mil triángulos) en lugar de la cápsula. Usa el modelo con esqueleto de Mixamo (`Resources/Jugador/Mixamo`); si no está, el modelo quieto que se balancea al caminar |
 | `Scripts/Partida/AnimacionJugador.cs` | Animaciones de Mixamo mezcladas con un PlayableGraph: quieto, caminar y correr según la velocidad y en cuatro direcciones respecto a donde apunta (`CaminarAtras`, `CaminarIzquierda`, `CaminarDerecha` y lo mismo con `Correr`; si falta una, atrás va en reversa); lanzar con los globos de agua (el globo sale de la mano a los 0,25 s) y gritar con el grito y el silbato (de la cintura para arriba); con la derrota grita y se sienta |
 | `Scripts/Partida/MarcadoresFila.cs` | Arte de la fila: zona caliente pintada en el piso, "TU PUESTO #40" y la puerta del restaurante |
@@ -276,6 +276,8 @@ Los sonidos de `Assets/Audio` son sintetizados por nosotros, salvo el ambiente d
 
 - **Flujo**: título → historia del día → preparación → partida (con fundido). El HUD del juego (reloj, barras, estadísticas, herramientas) solo se ve jugando o en la pausa.
 - **Guía** (desde el título, la preparación): menú emergente con tres pestañas, *Objetivo*, *Facultades* (solo las que ya aparecieron; las de hoy marcadas NUEVA) y *Controles*.
+- **Durante la partida**: sobre cada colado con anillo sale el nombre de su facultad en su color; sin globos, una flecha azul señala el bebedero; al empezar se indica la tecla de la primera herramienta (se empieza con las manos libres). La Dignidad del HUD es la de hoy; la del menú de aliados es la disponible (hoy + guardada), la misma de la tienda.
+- **Calma**: en los primeros 80 s llegan solo las facultades nuevas del día, por turnos y empezando por la que saca el agua.
 - **Opciones** (desde el título y la pausa): volumen general (se guarda), pantalla completa y mostrar FPS.
 - **Estilo**: paleta pizarra con acentos cálidos, contenedores con relieve (degradado, borde grueso más grueso abajo, bisel, sombra) e inclinación leve. Botón principal amarillo → naranja, secundario azul, peligro rojo. Ranuras de herramientas tipo Fortnite: común (gris azulado) y activa (azul), con ícono, tecla en un cuadrito oscuro y estado abajo.
 - **Íconos** de las herramientas en `Assets/Arte/Iconos` (asignados en cada `HerramientaData.icono`); las que no tienen ícono muestran su nombre.
@@ -283,12 +285,13 @@ Los sonidos de `Assets/Audio` son sintetizados por nosotros, salvo el ambiente d
 
 ### Historia de la semana (GDD 2.1)
 
-Tienes parcial a la 1:00 p. m. y para llegar comido debes **servirte antes de las 12:30**; eres el #40 de la fila y cada colado que entra delante te retrasa 30 s.
+Tienes parcial a la 1:00 p. m. y para llegar comido debes **servirte antes de las 12:30**; eres el #40 de la fila y cada colado que entra delante te retrasa 36 s. Sin colados te sirves a las 12:24, así que con unos 10 delante **llegas tarde y repites el día** (como cuando la fila te saca).
 
-- **Al empezar cada día** salen sus viñetas mientras la cámara recorre la fila (clic o Enter avanza, Esc salta). Lunes: la premisa; martes: Administración vende puestos y llega el silbato; miércoles: Derecho exige pruebas y llega la cámara; jueves: Salud llega de afán y llegan los conos; viernes: el Rey del Colado. Cada día se ven una sola vez: si la fila te saca y repites el día, van directo a las reglas.
+- **Historieta**: si existen imágenes en `Resources/Historia/<día>/01, 02…` (16:9, sin texto), cada viñeta se ve a pantalla completa con un fundido y un acercamiento lento, y el texto va en un recuadro semitransparente abajo. El lunes tiene 9 (guion en el doc *Historieta de apertura*). Para cambiar una, reemplaza la imagen con el mismo nombre.
+- **Al empezar cada día** salen sus viñetas (sin imágenes, mientras la cámara recorre la fila; clic o Enter avanza, Esc salta). Lunes: la premisa; martes: Administración vende puestos y llega el silbato; miércoles: Derecho exige pruebas y llega la cámara; jueves: Salud llega de afán y llegan los conos; viernes: el Rey del Colado. Cada día se ven una sola vez: si la fila te saca y repites el día, van directo a las reglas.
 - **En la pantalla de reglas** sale el día de hoy y solo las facultades que ya aparecieron (las de hoy, marcadas como NUEVA).
 - **Durante la partida** el reloj muestra el día y la fase, y debajo a qué hora te servirías (verde, amarillo o rojo según el límite). El colado fotografiado con la cámara lleva la marca EVIDENCIA.
-- **En los resultados** sale si llegaste a tiempo al parcial y la tarjeta de cierre del día (lo que descubriste y qué viene mañana).
+- **En los resultados** sale si llegaste a tiempo al parcial y la tarjeta de cierre del día (lo que descubriste y qué viene mañana). Si llegaste tarde, el día se repite.
 
 Los textos de cada día y la hora límite están en `PartidaConfig` (`historiaSemana`, `minutoLimiteParcial`).
 
@@ -300,18 +303,19 @@ Durante la partida, **Q** abre el menú (arriba a la derecha, debajo de las esta
 |---|---|---|
 | Sapo | 30 | Se para al lado de la fila junto a ti y dura toda la partida (máx. 2). Pone un **!** verde sobre los colados a 4 m y avisa cuando el que llega es el que volvió del baño |
 | Vendedor de tinto | 20 | 15 s parqueado delante de ti: bloquea el paso (NavMeshObstacle) y los colados tienen que rodearlo |
-| Chismoso | 25 | 20 s: la Vergüenza que reciben los colados a 3,5 m sube 50 % más |
-| Vigilante | 80 | Solo con el Escándalo en 100 y una vez por partida: saca a los colados que se están metiendo a 6 m y deja el Escándalo en 0 |
+| Chismoso | 25 | 20 s: a los colados con anillo a 3,5 m les sube la Vergüenza sola (35 por segundo) hasta expulsarlos, y las herramientas les dan 50 % más |
+| Vigilante | 80 | Con Escándalo 50 o más y una vez por partida: saca a los colados que se están metiendo a 6 m y deja el Escándalo en 0 |
 
 Costos, duraciones y radios están en `PartidaConfig` (sección *Aliados*). Para el chismoso y el vigilante el `Estudiante` de Saldaña tiene dos ganchos pequeños: `Estudiante.MultiplicadorVerguenza` y `LlegaElVigilante()`. Por ahora los aliados son figuras simples (cápsula o caja con su letrero).
 
 ### Reglas implementadas (GDD 6 y 10)
 
-- **Paciencia** empieza en 100: −15 por falso positivo, −5 por actuar sobre un Asegurado, +2 por expulsar a un colado que iba a la zona caliente. En 0 la fila **te saca a ti**: derrota.
-- **Escándalo** +10 por cada colado que se asegura en la zona caliente. Lleno (100) permite llamar al Vigilante, que lo deja en 0.
+- **Regla de oro**: solo se puede actuar sobre un colado con anillo (Aproximación o Intento). Al que todavía merodea la herramienta no le hace nada y no castiga.
+- **Paciencia** empieza en 100: −15 por falso positivo, −5 por actuar sobre un Asegurado, +2 por expulsar a un colado que iba a la zona caliente. En 0 la fila **te saca a ti**: derrota. El grito y la salpicadura no castigan de rebote: si alcanzan a un colado con anillo, los inocentes de al lado solo se quejan; si no alcanzan a ninguno, solo cuenta el principal.
+- **Escándalo** +10 por cada colado que se asegura en la zona caliente y −5 por cada colado frustrado. Con Escándalo los colados llegan hasta 35 % más seguido; desde 50 se puede llamar al Vigilante, que lo deja en 0.
 - **Dignidad** +10 por expulsado, +5 por desistido y el bono del rango al final (S 100, A 60, B 30, C 10).
-- **Efectividad** = frustrados / (frustrados + infiltrados) × 100 − 5 × falsos positivos. **Rango** S (≥ 95 % y 0 falsos positivos), A ≥ 85, B ≥ 70, C ≥ 50, D.
-- **Hora de almuerzo** = 0,5 min × (puesto + infiltrados delante). El protagonista es el #40 (puesto 11 de la fila + 29 que ya van adentro).
+- **Efectividad** = frustrados / (frustrados + infiltrados delante) × 100 − 5 × falsos positivos (los de detrás no te atrasan). **Rango** S (≥ 95 % y 0 falsos positivos), A ≥ 85, B ≥ 70, C ≥ 50, D.
+- **Hora de almuerzo** = 0,6 min × (puesto + infiltrados delante); después de las 12:30, llegas tarde al parcial y repites el día. El protagonista es el #40 (puesto 11 de la fila + 29 que ya van adentro).
 - Al sonar el timbre (o con la derrota) la acción se congela y salen los resultados.
 
 ### Rendimiento (meta: 60 FPS o más)

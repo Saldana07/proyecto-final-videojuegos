@@ -11,7 +11,7 @@ public class SeleccionHerramientas : MonoBehaviour
 {
     public PartidaManager partida;
     public CinturonHerramientas cinturon;
-    [Tooltip("Muestra < > para cambiar de día en la pantalla de inicio (pruebas y demo).")]
+    [Tooltip("Muestra < > para cambiar de día en la preparación (pruebas). Solo en el editor y en builds de desarrollo: en la build final no se puede saltar la semana.")]
     public bool permitirCambiarDia = true;
 
     readonly List<Herramienta> todas = new();
@@ -71,11 +71,11 @@ public class SeleccionHerramientas : MonoBehaviour
     void AlEstado(EstadoPartida estado)
     {
         if (canvas != null) canvas.SetActive(estado == EstadoPartida.Intro && (partida == null || partida.EnPreparacion));
-        // GDD 10.3: si la fila te expulsa se repite el día; si sobrevives al timbre, pasa al siguiente.
+        // GDD 10.3: si la fila te expulsa o llegas tarde al parcial se repite el día; si no, pasa al siguiente.
         if (estado == EstadoPartida.Terminada && partida != null && !partida.ModoPruebaRendimiento)
         {
             Semana.Dignidad += partida.Stats.dignidad;   // se guarda aunque se repita el día
-            if (!partida.Derrota) Semana.Avanzar();
+            if (!partida.PierdeElDia) Semana.Avanzar();
         }
         if (estado == EstadoPartida.Jugando && cinturon != null && !equipado)
         {
@@ -155,7 +155,7 @@ public class SeleccionHerramientas : MonoBehaviour
             botones.Add((h, b, t, (Image)b.targetGraphic, ico));
         }
 
-        if (permitirCambiarDia)
+        if (permitirCambiarDia && Debug.isDebugBuild)
         {
             var antes = UIFabrica.Boton(canvas.transform, "<", Vector2.zero, new Vector2(50f, 40f), new Color(0.25f, 0.28f, 0.35f), () => CambiarDia(-1));
             var despues = UIFabrica.Boton(canvas.transform, ">", Vector2.zero, new Vector2(50f, 40f), new Color(0.25f, 0.28f, 0.35f), () => CambiarDia(+1));
@@ -244,7 +244,7 @@ public class SeleccionHerramientas : MonoBehaviour
     void Refrescar()
     {
         if (txtTienda != null) txtTienda.text = $"Tienda · Dignidad {Semana.Dignidad}";
-        if (txtDignidad != null) txtDignidad.text = $"Tienes {Semana.Dignidad} de Dignidad (+10 por expulsado, +5 por desistido, bono por rango)";
+        if (txtDignidad != null) txtDignidad.text = $"Tienes {Semana.Dignidad} de Dignidad guardada · es la misma que paga los aliados (Q) en la partida";
         foreach (var (d, i, b, t, img) in botonesMejora)
         {
             var m = d.mejoras[i];

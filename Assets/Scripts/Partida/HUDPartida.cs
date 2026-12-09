@@ -47,11 +47,14 @@ public class HUDPartida : MonoBehaviour
     Text txtManos, txtActual;
 
     // Sobre los colados
-    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; public GameObject evidencia, sapo; }
+    class Marca { public RectTransform rt; public Image verguenza, intento; public GameObject filaIntento; public GameObject evidencia, sapo; public Text facultad; }
     readonly List<Marca> marcas = new List<Marca>();
     readonly List<RectTransform> flechas = new List<RectTransform>();
     readonly List<Estudiante> colados = new List<Estudiante>();
     RectTransform capaMundo;
+    // Bebedero: flecha y letrero cuando a una herramienta se le acaba la munición.
+    RectTransform marcaBebedero, flechaBebedero;
+    Bebedero[] bebederos;
 
     // Avisos
     class Aviso { public RectTransform rt; public Text t; public Vector3 mundo; public float vida; }
@@ -62,6 +65,11 @@ public class HUDPartida : MonoBehaviour
     // Pantallas
     GameObject panelTitulo, panelIntro, panelPausa, panelFin, panelHistoria;
     Text historiaTexto, historiaPaso, diaIntro, objetivoIntro;
+    // Historieta: imagen a pantalla completa de la viñeta y el recuadro del texto.
+    RawImage historiaImagen;
+    Image historiaVelo, historiaFondoCaja;
+    RectTransform historiaCaja;
+    float inicioVineta;
     // Menús emergentes
     GameObject menuGuia, menuOpciones;
     Text textoGuia, txtVolumen, txtPantalla, txtVerFps;
@@ -80,7 +88,7 @@ public class HUDPartida : MonoBehaviour
     readonly Text[] aliNombre = new Text[4], aliCosto = new Text[4], aliDetalle = new Text[4];
     readonly Image[] aliTecla = new Image[4];
     static readonly TipoAliado[] OrdenAliados = { TipoAliado.Sapo, TipoAliado.Vendedor, TipoAliado.Chismoso, TipoAliado.Vigilante };
-    static readonly string[] QueHaceAliado = { "Marca a los colados cerca", "Tapa el paso 15 s", "+50 % de Vergüenza cerca", "Saca a los que se meten" };
+    static readonly string[] QueHaceAliado = { "Marca a los colados cerca", "Tapa el paso 15 s", "Avergüenza a los que se meten", "Saca a los que se meten" };
     const float AltoAliadosAbierto = 352f, AltoAliadosCerrado = 50f;
     bool verFps;
     readonly StringBuilder sb = new StringBuilder(256);
@@ -163,6 +171,7 @@ public class HUDPartida : MonoBehaviour
         em.matchWidthOrHeight = 0.5f;
         raizMenus = (RectTransform)menusGo.transform;
 
+        ConstruirBebedero();
         ConstruirReloj();
         ConstruirBarras();
         ConstruirStats();
@@ -236,7 +245,7 @@ public class HUDPartida : MonoBehaviour
         var p = UIFabrica.Nodo("Estadísticas", capaJuego, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -22f), new Vector2(330f, 136f));
         UIFabrica.CajaEstilo(p, UIFabrica.Caja.Panel, true);
         txtStats = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Etiquetas", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 18f),
-            "FRUSTRADOS\nCOLADOS\nDIGNIDAD", 24, TextAnchor.MiddleLeft, Tenue);
+            "FRUSTRADOS\nDELANTE\nDIGNIDAD HOY", 24, TextAnchor.MiddleLeft, Tenue);
         txtStats.lineSpacing = 1.25f;
         txtStatsNum = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Números", p, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 18f),
             "", 30, TextAnchor.MiddleRight, Color.white);
@@ -262,6 +271,7 @@ public class HUDPartida : MonoBehaviour
             "ALIADOS", 30, TextAnchor.MiddleLeft, Amarillo);
         txtAliadosDignidad = UIFabrica.Texto(UIFabrica.Nodo("Dignidad", abierto, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -10f), new Vector2(180f, 36f)),
             "", 24, TextAnchor.MiddleRight, Color.white);
+        txtAliadosDignidad.horizontalOverflow = HorizontalWrapMode.Overflow;
         for (int i = 0; i < 4; i++)
         {
             float y = -56f - i * 66f;
@@ -338,19 +348,37 @@ public class HUDPartida : MonoBehaviour
         ArmarReglas();
     }
 
-    // Escena de apertura: la escena se ve detrás y el texto va en un recuadro abajo.
+    // Escena de apertura. Con historieta (imágenes en Resources/Historia/<día>): cada viñeta a
+    // pantalla completa, con un acercamiento lento, y el texto en un recuadro semitransparente
+    // abajo. Sin imágenes: la escena del juego se ve detrás y el texto va en el recuadro.
     void ConstruirHistoria()
     {
         panelHistoria = Pantalla("Historia", 0.35f, false);
         var t = panelHistoria.transform;
-        var caja = UIFabrica.Nodo("Recuadro", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1400f, 260f));
-        UIFabrica.CajaEstilo(caja, UIFabrica.Caja.Panel, true);
+        historiaVelo = panelHistoria.GetComponent<Image>();
+        // La imagen cubre toda la pantalla sin deformarse (recorta lo que sobre si no es 16:9).
+        var marcoImagen = UIFabrica.Estirar(UIFabrica.Nodo("Viñeta", t, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero));
+        marcoImagen.gameObject.AddComponent<RectMask2D>();
+        var rtImagen = UIFabrica.Nodo("Imagen", marcoImagen, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920f, 1080f));
+        historiaImagen = rtImagen.gameObject.AddComponent<RawImage>();
+        historiaImagen.raycastTarget = false;
+        var ajuste = rtImagen.gameObject.AddComponent<AspectRatioFitter>();
+        ajuste.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+        ajuste.aspectRatio = 16f / 9f;
+        historiaImagen.gameObject.SetActive(false);
+
+        historiaCaja = UIFabrica.Nodo("Recuadro", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1400f, 260f));
+        historiaFondoCaja = UIFabrica.CajaEstilo(historiaCaja, UIFabrica.Caja.Panel, true);
+        var caja = historiaCaja;
         var franja = UIFabrica.Nodo("Borde", caja, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(1360f, 6f));
         UIFabrica.Imagen(franja, Amarillo);
         UIFabrica.Inclinar(franja.gameObject);
         historiaTexto = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", caja, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 44f),
             "", 36, TextAnchor.MiddleLeft, Color.white);
         historiaTexto.lineSpacing = 1.05f;
+        historiaTexto.resizeTextForBestFit = true;   // los textos largos se achican en vez de salirse
+        historiaTexto.resizeTextMinSize = 22;
+        historiaTexto.resizeTextMaxSize = 36;
         historiaPaso = UIFabrica.Texto(UIFabrica.Nodo("Paso", caja, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 14f), new Vector2(700f, 30f)),
             "", 22, TextAnchor.LowerRight, Amarillo);
         var seguir = UIFabrica.Texto(UIFabrica.Nodo("Seguir", t, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f), new Vector2(900f, 34f)),
@@ -369,7 +397,30 @@ public class HUDPartida : MonoBehaviour
         {
             historiaTexto.text = partida.TextoHistoria;
             historiaPaso.text = $"{partida.NombreDia} · {partida.PasoHistoria + 1} / {partida.TotalHistoria}";
+            var imagen = partida.ImagenHistoria;
+            bool historieta = imagen != null;
+            historiaImagen.texture = imagen;
+            historiaImagen.gameObject.SetActive(historieta);
+            historiaImagen.color = new Color(1f, 1f, 1f, 0f);   // entra con un fundido corto
+            historiaImagen.rectTransform.localScale = Vector3.one;
+            inicioVineta = Time.unscaledTime;
+            // Con historieta: fondo negro detrás y un recuadro más angosto y transparente, para que se vea el dibujo.
+            historiaVelo.color = historieta ? new Color(0.01f, 0.01f, 0.02f, 1f) : new Color(0.03f, 0.04f, 0.1f, 0.35f);
+            historiaCaja.sizeDelta = historieta ? new Vector2(1240f, 220f) : new Vector2(1400f, 260f);
+            historiaCaja.anchoredPosition = historieta ? new Vector2(0f, 70f) : new Vector2(0f, 64f);
+            historiaFondoCaja.color = new Color(1f, 1f, 1f, historieta ? 0.72f : 0.92f);
+            historiaTexto.resizeTextMaxSize = historieta ? 34 : 36;
         }
+    }
+
+    // La viñeta entra con un fundido y se acerca despacio (tiempo real: en la intro el juego está en pausa).
+    void AnimarVineta()
+    {
+        if (!panelHistoria.activeSelf || !historiaImagen.gameObject.activeSelf) return;
+        float t = Time.unscaledTime - inicioVineta;
+        historiaImagen.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t / 0.35f));
+        float escala = 1f + 0.05f * Mathf.Clamp01(t / 12f);
+        historiaImagen.rectTransform.localScale = new Vector3(escala, escala, 1f);
     }
 
     // Textos de la guía (pestañas) y la línea de objetivo de la preparación. Solo lista las
@@ -380,7 +431,7 @@ public class HUDPartida : MonoBehaviour
         diaReglas = dia;
         var cfg = partida != null ? partida.Cfg : null;
         if (objetivoIntro != null && cfg != null)
-            objetivoIntro.text = $"Sírvete antes de las {Puntaje.Hora(cfg.minutoLimiteParcial)} · eres el #{partida.PuestoJugador} de la fila · cada colado delante te atrasa {(cfg.minutosPorPersona * 60f):0} s";
+            objetivoIntro.text = $"Sírvete antes de las {Puntaje.Hora(cfg.minutoLimiteParcial)} o repites el día · eres el #{partida.PuestoJugador} de la fila · cada colado delante te atrasa {(cfg.minutosPorPersona * 60f):0} s";
         if (textoGuia != null) textoGuia.text = TextoPestana(pestana, dia, cfg);
     }
 
@@ -396,13 +447,17 @@ public class HUDPartida : MonoBehaviour
                 if (cfg != null)
                     sb.Append("Servirte antes de las ").Append(Puntaje.Hora(cfg.minutoLimiteParcial))
                       .Append(" para llegar comido al parcial de la 1:00. Cada colado que se mete delante de ti te retrasa ")
-                      .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s.\n\n");
+                      .Append((cfg.minutosPorPersona * 60f).ToString("0")).Append(" s. Si te sirves tarde, repites el día.\n\n");
                 sb.Append(Titular("LA REGLA DE ORO"));
                 sb.Append("Un colado solo es vulnerable mientras se mete: anillo <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">amarillo</color> (se acerca) o ");
-                sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Cuando ya quedó adentro, es intocable.\n\n");
+                sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">rojo</color> (se está metiendo). Sin anillo la herramienta no le hace nada, y cuando ya quedó adentro es intocable. ");
+                sb.Append("Encima del anillo sale su facultad.\n\n");
                 sb.Append(Titular("CUIDADO CON LOS INOCENTES"));
-                sb.Append("No tienen anillo. Si los atacas, la <color=#").Append(UIFabrica.Hex(Verde)).Append(">Paciencia</color> de la fila baja y en 0 te sacan a ti. ");
-                sb.Append("Cada colado que entra delante sube el <color=#").Append(UIFabrica.Hex(Morado)).Append(">Escándalo</color>.");
+                sb.Append("Si atacas a alguien sin anillo, la <color=#").Append(UIFabrica.Hex(Verde)).Append(">Paciencia</color> de la fila baja y en 0 te sacan a ti. ");
+                sb.Append("Los que salpicas o alcanzas de rebote al sacar a un colado no cuentan.\n\n");
+                sb.Append(Titular("ESCÁNDALO"));
+                sb.Append("Cada colado que entra delante sube el <color=#").Append(UIFabrica.Hex(Morado)).Append(">Escándalo</color> y con él llegan más colados; cada uno que frustras lo baja. ");
+                if (cfg != null) sb.Append("Desde ").Append(cfg.escandaloVigilante.ToString("0")).Append(" puedes llamar al vigilante (Q, 4).");
                 break;
             case 1:
                 sb.Append(Titular("CADA FACULTAD TIENE SU SEÑAL Y SU HERRAMIENTA"));
@@ -414,14 +469,14 @@ public class HUDPartida : MonoBehaviour
                         sb.Append("<color=#").Append(UIFabrica.Hex(fac.colorAcento)).Append(">").Append(fac.nombre.ToUpperInvariant()).Append("</color>");
                         if (fac.diaAparicion == dia + 1 && dia > 0) sb.Append("  <color=#").Append(UIFabrica.Hex(Amarillo)).Append(">NUEVA</color>");
                         sb.Append("\n<size=24>").Append(fac.tell).Append(".  Lo saca: <color=#").Append(UIFabrica.Hex(Verde)).Append(">")
-                          .Append(NombreHerramienta(fac.counter)).Append("</color>  ·  no le hace nada: <color=#").Append(UIFabrica.Hex(Rojo)).Append(">")
-                          .Append(NombreHerramienta(fac.resistencia)).Append("</color></size>\n\n");
+                          .Append(NombreHerramienta(fac.counter)).Append("</color>  ·  ").Append(fac.vuelveAIntentar ? "lo aleja un rato: " : "no le hace nada: ")
+                          .Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append(">").Append(NombreHerramienta(fac.resistencia)).Append("</color></size>\n\n");
                     }
                 break;
             default:
                 sb.Append(Titular("CONTROLES"));
                 sb.Append("WASD  ·  moverse\nMOUSE  ·  apuntar\nCLIC  ·  usar la herramienta\n1 – 3  ·  sacar una herramienta (otra vez: guardarla)\nV  ·  cambiar cámara (isométrica / al hombro)\n");
-                sb.Append("CLIC DERECHO  ·  poner conos\nQ  ·  aliados (se pagan con Dignidad)\nESC  ·  pausa\nF3  ·  ver FPS");
+                sb.Append("CLIC DERECHO  ·  poner conos\nQ  ·  aliados (se pagan con Dignidad: la misma de la tienda)\nESC  ·  pausa\nF3  ·  ver FPS");
                 break;
         }
         return sb.ToString();
@@ -460,6 +515,9 @@ public class HUDPartida : MonoBehaviour
         textoGuia = UIFabrica.Texto(UIFabrica.Estirar(UIFabrica.Nodo("Texto", marco, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero), 34f),
             "", 28, TextAnchor.UpperLeft, Color.white);
         textoGuia.lineSpacing = 1.05f;
+        textoGuia.resizeTextForBestFit = true;   // si una pestaña trae mucho texto, se achica en vez de salirse
+        textoGuia.resizeTextMinSize = 18;
+        textoGuia.resizeTextMaxSize = 28;
     }
 
     void ConstruirOpciones()
@@ -663,9 +721,12 @@ public class HUDPartida : MonoBehaviour
             fundido.color = new Color(0.02f, 0.03f, 0.07f, fundidoAlfa);
             if (fundidoAlfa <= 0f) fundido.gameObject.SetActive(false);
         }
+        AnimarVineta();
         ActualizarArriba(dt);
         ActualizarHerramientas();
+        PistaManosLibres();
         ActualizarColados();
+        ActualizarBebedero();
         ActualizarAliados();
         ActualizarAvisos(dt);
         if (verFps && medidor != null) txtFps.text = medidor.Resumen;
@@ -698,13 +759,20 @@ public class HUDPartida : MonoBehaviour
         destelloPaciencia.color = d;
         txtPaciencia.text = $"PACIENCIA DE LA FILA   <size=30><color=#{UIFabrica.Hex(Verde)}>{partida.Paciencia:0}</color></size>";
         barraEscandalo.fillAmount = partida.Escandalo / 100f;
-        txtEscandalo.text = $"ESCÁNDALO   <size=30><color=#{UIFabrica.Hex(Morado)}>{partida.Escandalo:0}</color></size>";
+        // Qué provoca el Escándalo: más colados y, desde cierto punto, el vigilante.
+        string efecto = "";
+        if (aliados != null && !aliados.VigilanteUsado && partida.Escandalo >= partida.Cfg.escandaloVigilante)
+            efecto = $"   <size=18><color=#{UIFabrica.Hex(Amarillo)}>Q·4 VIGILANTE</color></size>";
+        else if (partida.Escandalo >= 1f)
+            efecto = $"   <size=18><color=#{UIFabrica.Hex(Gris)}>+{partida.Cfg.ritmoExtraConEscandalo * partida.Escandalo:0} % COLADOS</color></size>";
+        Poner(txtEscandalo, $"ESCÁNDALO   <size=30><color=#{UIFabrica.Hex(Morado)}>{partida.Escandalo:0}</color></size>{efecto}");
 
         var s = partida.Stats;
-        txtStats.text = s.infiltradosDelante > 0 ? $"FRUSTRADOS\nCOLADOS  <size=18>({s.infiltradosDelante} DELANTE)</size>\nDIGNIDAD" : "FRUSTRADOS\nCOLADOS\nDIGNIDAD";
+        // Lo que cuenta son los colados delante de ti (te atrasan); los de detrás van aparte, en pequeño.
+        Poner(txtStats, s.infiltradosDetras > 0 ? $"FRUSTRADOS\nDELANTE  <size=18>(+{s.infiltradosDetras} DETRÁS)</size>\nDIGNIDAD HOY" : "FRUSTRADOS\nDELANTE\nDIGNIDAD HOY");
         sb.Clear();
         sb.Append("<color=#").Append(UIFabrica.Hex(Verde)).Append('>').Append(s.Frustrados).Append("</color>\n");
-        sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append('>').Append(s.Infiltrados).Append("</color>\n");
+        sb.Append("<color=#").Append(UIFabrica.Hex(Rojo)).Append('>').Append(s.infiltradosDelante).Append("</color>\n");
         sb.Append("<color=#").Append(UIFabrica.Hex(Amarillo)).Append('>').Append(s.dignidad).Append("</color>");
         txtStatsNum.text = sb.ToString();
     }
@@ -748,6 +816,26 @@ public class HUDPartida : MonoBehaviour
         }
     }
 
+    // Se empieza con las manos libres (para no apuntar todo el tiempo): al principio se dice qué
+    // tecla saca la primera herramienta, y un clic con las manos vacías recuerda las teclas.
+    bool pistaInicial;
+    void PistaManosLibres()
+    {
+        if (cinturon == null || partida.Estado != EstadoPartida.Jugando || !cinturon.enabled || cinturon.Actual != null) return;
+        if (aliados != null && aliados.MenuAbierto) return;
+        if (!pistaInicial && partida.Segundos > 0.6f && cinturon.Herramientas.Count > 0)
+        {
+            pistaInicial = true;
+            var h = cinturon.Herramientas[0];
+            if (h != null && h.datos != null) Banner($"PULSA 1 PARA SACAR: {h.datos.nombre.ToUpperInvariant()}", Amarillo, 2.6f);
+            return;
+        }
+        var mouse = Mouse.current;
+        bool sobreUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame && !sobreUI)
+            Banner("MANOS LIBRES · PULSA 1, 2 O 3", Color.white, 1.4f);
+    }
+
     void AlCambioEstado(Estudiante e, EstadoEstudiante s)
     {
         if (e == null || e.EsInocente) return;
@@ -772,10 +860,20 @@ public class HUDPartida : MonoBehaviour
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(capaMundo, sp, null, out Vector2 local);
 
                 bool sapo = aliados != null && aliados.LoVeUnSapo(e.transform.position);
-                if (dentro && (e.Verguenza > 0.5f || e.Estado == EstadoEstudiante.Intento || e.TieneEvidencia || sapo))
+                // Con anillo se ve siempre, con el nombre de su facultad en su color: desde la cámara
+                // isométrica el accesorio (audífonos, maqueta...) es muy pequeño para reconocerlo.
+                if (dentro && (amenaza || e.Verguenza > 0.5f || e.TieneEvidencia || sapo))
                 {
                     var m = MarcaN(nMarcas++);
                     m.rt.anchoredPosition = local;
+                    bool conNombre = amenaza && e.facultad != null;
+                    if (m.facultad.gameObject.activeSelf != conNombre) m.facultad.gameObject.SetActive(conNombre);
+                    if (conNombre)
+                    {
+                        string nombre = e.facultad.nombre.ToUpperInvariant();
+                        if (m.facultad.text != nombre) m.facultad.text = nombre;
+                        m.facultad.color = e.facultad.colorAcento;
+                    }
                     m.verguenza.fillAmount = e.Verguenza / 100f;
                     bool intento = e.Estado == EstadoEstudiante.Intento;
                     if (m.filaIntento.activeSelf != intento) m.filaIntento.SetActive(intento);
@@ -802,6 +900,64 @@ public class HUDPartida : MonoBehaviour
         for (int i = nFlechas; i < flechas.Count; i++) if (flechas[i].gameObject.activeSelf) flechas[i].gameObject.SetActive(false);
     }
 
+    // =============================== Bebedero ===============================
+
+    void ConstruirBebedero()
+    {
+        marcaBebedero = UIFabrica.Nodo("Bebedero", capaMundo, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(60f, 60f));
+        flechaBebedero = UIFabrica.Imagen(UIFabrica.Nodo("Flecha", marcaBebedero, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(56f, 56f)),
+            UIFabrica.AzulClaro, UIFabrica.Flecha).rectTransform;
+        UIFabrica.Titulo(UIFabrica.Nodo("Texto", marcaBebedero, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(300f, 34f)),
+            "¡BEBEDERO!", 28, UIFabrica.AzulClaro, TextAnchor.LowerCenter);
+        marcaBebedero.gameObject.SetActive(false);
+    }
+
+    // Sin globos: una flecha que rebota sobre el bebedero más cercano, o en el borde si no se ve.
+    void ActualizarBebedero()
+    {
+        bool falta = false;
+        if (cinturon != null && partida.Estado == EstadoPartida.Jugando)
+            foreach (var h in cinturon.Herramientas)
+                if (h != null && h.datos != null && h.UsaMunicion && !h.TieneMunicion && h.datos.segundosPorRelleno > 0f) { falta = true; break; }
+        Transform destino = falta ? BebederoCercano() : null;
+        if (destino == null || cam == null)
+        {
+            if (marcaBebedero.gameObject.activeSelf) marcaBebedero.gameObject.SetActive(false);
+            return;
+        }
+        if (!marcaBebedero.gameObject.activeSelf) marcaBebedero.gameObject.SetActive(true);
+        Vector3 sp = cam.WorldToScreenPoint(destino.position + Vector3.up * 2.2f);
+        bool dentro = sp.z > 0f && sp.x > 0f && sp.y > 0f && sp.x < Screen.width && sp.y < Screen.height;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(capaMundo, sp, null, out Vector2 local);
+        if (dentro)
+        {
+            marcaBebedero.anchoredPosition = local + Vector2.up * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f)) * 14f;
+            flechaBebedero.localRotation = Quaternion.Euler(0f, 0f, -90f);   // apunta hacia abajo, al bebedero
+            return;
+        }
+        Vector2 dir = sp.z < 0f ? -local : local;
+        if (dir.sqrMagnitude < 1f) dir = Vector2.up;
+        Vector2 mitad = raiz.rect.size * 0.5f - new Vector2(110f, 110f);
+        float k = Mathf.Min(mitad.x / Mathf.Max(0.001f, Mathf.Abs(dir.x)), mitad.y / Mathf.Max(0.001f, Mathf.Abs(dir.y)));
+        marcaBebedero.anchoredPosition = dir * k;
+        flechaBebedero.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+    }
+
+    Transform BebederoCercano()
+    {
+        if (bebederos == null || (bebederos.Length > 0 && bebederos[0] == null)) bebederos = FindObjectsByType<Bebedero>();
+        var j = partida.Jugador;
+        Transform mejor = null;
+        float d = float.MaxValue;
+        foreach (var b in bebederos)
+        {
+            if (b == null) continue;
+            float di = j != null ? (b.transform.position - j.position).sqrMagnitude : 0f;
+            if (di < d) { d = di; mejor = b.transform; }
+        }
+        return mejor;
+    }
+
     Marca MarcaN(int i)
     {
         while (marcas.Count <= i)
@@ -814,7 +970,11 @@ public class HUDPartida : MonoBehaviour
             m.intento = UIFabrica.BarraSegmentada(f2, Rojo, 1);
             m.filaIntento = f2.gameObject;
             // Cámara de Carlos: el colado fotografiado ya no puede alegar (Derecho).
-            var ev = UIFabrica.Nodo("Evidencia", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(160f, 26f));
+            // Facultad del colado con anillo (SISTEMAS, ARTES...), en su color.
+            var fac = UIFabrica.Nodo("Facultad", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(220f, 30f));
+            m.facultad = UIFabrica.Titulo(fac, "", 24, Color.white, TextAnchor.LowerCenter);
+            m.facultad.gameObject.SetActive(false);
+            var ev = UIFabrica.Nodo("Evidencia", m.rt, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(160f, 26f));
             UIFabrica.Texto(ev, "EVIDENCIA", 20, TextAnchor.LowerCenter, new Color(1f, 0.45f, 1f), FontStyle.Bold);
             m.evidencia = ev.gameObject;
             m.evidencia.SetActive(false);
@@ -865,7 +1025,8 @@ public class HUDPartida : MonoBehaviour
             return;
         }
 
-        Poner(txtAliadosDignidad, $"DIGNIDAD  <color=#{UIFabrica.Hex(Amarillo)}>{partida.DignidadDisponible}</color>");
+        // Lo que se puede gastar: lo de hoy más lo guardado de días anteriores (es la misma de la tienda).
+        Poner(txtAliadosDignidad, $"<size=18>HOY + GUARDADA</size>  <color=#{UIFabrica.Hex(Amarillo)}>{partida.DignidadDisponible}</color>");
         for (int i = 0; i < 4; i++)
         {
             var t = OrdenAliados[i];
@@ -907,6 +1068,9 @@ public class HUDPartida : MonoBehaviour
             case EventoPartida.Timbre:
             case EventoPartida.Derrota:
                 Banner(texto, tipo == EventoPartida.Derrota ? Rojo : Amarillo);
+                return;
+            case EventoPartida.VasTarde:
+                Banner(texto, Rojo, 3f);
                 return;
         }
         if (e == null) return;
@@ -1008,11 +1172,12 @@ public class HUDPartida : MonoBehaviour
         if (r == null) return;
         bool completa = partida.SemanaCompletada;
         finTitulo.text = partida.Derrota ? "¡La fila se hartó y te sacaron!"
+                       : partida.LlegoTarde ? "¡Llegaste tarde al parcial!"
                        : completa ? "¡SEMANA COMPLETADA!"
                        : "¡Sonó el timbre de las 12:00!";
-        finTitulo.color = partida.Derrota ? Rojo : completa ? Verde : Amarillo;
+        finTitulo.color = partida.PierdeElDia ? Rojo : completa ? Verde : Amarillo;
         if (finBoton != null)
-            finBoton.text = partida.Derrota ? $"Repetir el {partida.NombreDia.ToLowerInvariant()} (R)"
+            finBoton.text = partida.PierdeElDia ? $"Repetir el {partida.NombreDia.ToLowerInvariant()} (R)"
                           : completa ? "Nueva semana (R)"
                           : $"Ir al {Semana.Nombre(partida.Dia + 1).ToLowerInvariant()} (R)";
         finRango.text = r.rango == Puntaje.RangoDerrota ? "X" : r.rango;
@@ -1043,7 +1208,9 @@ public class HUDPartida : MonoBehaviour
         var historia = partida.HistoriaHoy;
         finHistoria.text = partida.Derrota
             ? $"La fila te da otra oportunidad: repites el {partida.NombreDia.ToLowerInvariant()}."
-            : historia != null ? historia.cierre : "";
+            : partida.LlegoTarde
+                ? $"Se te metieron demasiados delante: repites el {partida.NombreDia.ToLowerInvariant()}."
+                : historia != null ? historia.cierre : "";
     }
 }
 

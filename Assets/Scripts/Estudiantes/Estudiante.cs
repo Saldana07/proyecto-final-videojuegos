@@ -5,8 +5,8 @@ using UnityEngine.AI;
 // Estudiante que llega a la fila (GDD 4.2). Dueño: Saldaña.
 // Máquina de estados: Merodeo → Aproximación → Intento → Asegurado / Expulsado / Desistido.
 // Recibe las herramientas de Carlos (IReceptorHerramienta) y avisa a Héctor con eventos.
-// Regla de oro: un colado solo es vulnerable en Merodeo, Aproximación o Intento;
-// cuando llega a Asegurado es intocable.
+// Regla de oro: un colado solo es vulnerable con anillo, en Aproximación (amarillo) o Intento
+// (rojo). Mientras da vueltas (Merodeo) todavía no ha hecho nada y cuando llega a Asegurado es intocable.
 [RequireComponent(typeof(NavMeshAgent))]
 public class Estudiante : MonoBehaviour, IReceptorHerramienta
 {
@@ -49,7 +49,7 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
     public Estudiante Trato { get; private set; }
     public bool EsComplice => EsInocente && Trato != null;
     public bool Vulnerable => !EsInocente &&
-        (Estado == EstadoEstudiante.Merodeo || Estado == EstadoEstudiante.Aproximacion || Estado == EstadoEstudiante.Intento);
+        (Estado == EstadoEstudiante.Aproximacion || Estado == EstadoEstudiante.Intento);
 
     static readonly int IdBaseColor = Shader.PropertyToID("_BaseColor");
     static readonly int IdColor = Shader.PropertyToID("_Color");
@@ -254,12 +254,26 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
                     frenadoHasta = Mathf.Max(frenadoHasta, Time.time + impacto.frenarSegundos);
                 return;
             }
+            // Le tocó de rebote (estaba al lado del colado): se queja, pero la fila entiende.
+            if (impacto.colateral)
+            {
+                Decir(impacto.tipo == TipoHerramienta.Agua ? "¡Ey, me mojaste!" : "¡Ay, mi oído!", 1.2f);
+                return;
+            }
             if (EsInocente) OnFalsoPositivo?.Invoke(this);
             else OnActuoSobreAsegurado?.Invoke(this);
             return;
         }
 
-        // Colado en Merodeo, Aproximación o Intento: aquí sí se puede actuar.
+        // Colado que todavía da vueltas (sin anillo): no ha hecho nada, así que la herramienta no
+        // le hace nada. Tampoco castiga: no es inocente. Para espantarlo basta acercarse.
+        if (Estado == EstadoEstudiante.Merodeo)
+        {
+            Decir("¿Y yo qué hice?");
+            return;
+        }
+
+        // Colado con anillo (Aproximación o Intento): aquí sí se puede actuar.
         // Derecho (GDD 7.2): sin Evidencia "argumenta" y te congela la herramienta. La cámara
         // (su counter) trae la Evidencia consigo, así que esa sí lo saca.
         if (facultad != null && facultad.argumentaSinEvidencia && !TieneEvidencia && !impacto.marcaEvidencia)
@@ -557,6 +571,15 @@ public class Estudiante : MonoBehaviour, IReceptorHerramienta
         Vector3 conos = Fila.Instancia != null && Puesto >= 0 ? Fila.Instancia.Posicion(Puesto) : transform.position + transform.forward;
         if (facultad != null && facultad.counter == TipoHerramienta.Conos) Expulsar(conos); // Salud: no alcanza a frenar
         else Desistir();
+    }
+
+    // Aliados de Héctor: el chisme le sube la Vergüenza poco a poco (solo si tiene anillo).
+    // Al llegar a 100 lo expulsa, como cualquier herramienta.
+    public void SumarVerguenza(float cantidad, Vector3 desde)
+    {
+        if (!Vulnerable || cantidad <= 0f) return;
+        Verguenza = Mathf.Min(100f, Verguenza + cantidad);
+        if (Verguenza >= 100f) Expulsar(desde);
     }
 
     // Aliados de Héctor: el vigilante saca al colado que se está metiendo. true si lo sacó.

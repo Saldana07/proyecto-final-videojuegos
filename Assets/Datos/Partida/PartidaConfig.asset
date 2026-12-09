@@ -23,7 +23,7 @@ MonoBehaviour:
   dignidadExpulsado: 10
   dignidadDesistido: 5
   penalEfectividadPorFalso: 5
-  minutosPorPersona: 0.5
+  minutosPorPersona: 0.6
   personasMasAdelante: 29
   minutoLimiteParcial: 750
   teclasDeDepuracion: 1

@@ -44,6 +44,8 @@ public class FaseSpawn
 public class SpawnerEstudiantes : MonoBehaviour
 {
     public static System.Func<float> RelojExterno;
+    // Héctor: multiplica los segundos entre llegadas (el Escándalo los acorta). null = 1.
+    public static System.Func<float> MultiplicadorIntervalo;
     public static event System.Action<FaseSpawn> OnCambioFase;
 
     public Estudiante prefab;
@@ -71,6 +73,7 @@ public class SpawnerEstudiantes : MonoBehaviour
 
     float inicio;
     float proxima;
+    int turnoCalma;   // en la Calma, las novedades del día llegan por turnos
 
     // Tabla de la sección 5 del GDD.
     public static List<FaseSpawn> FasesGDD() => new List<FaseSpawn>
@@ -89,6 +92,7 @@ public class SpawnerEstudiantes : MonoBehaviour
     static void ReiniciarEstaticos()
     {
         RelojExterno = null;
+        MultiplicadorIntervalo = null;
         OnCambioFase = null;
     }
 
@@ -112,14 +116,17 @@ public class SpawnerEstudiantes : MonoBehaviour
             FaseActual = fase;
             OnCambioFase?.Invoke(fase);
             if (fase.oleadaAlEmpezar > 0) LlegarGrupo(fase, fase.oleadaAlEmpezar);
-            if (!primera) proxima = t + fase.intervalo * Random.Range(0.8f, 1.2f);
+            if (!primera) proxima = t + Intervalo(fase);
         }
         if (t >= proxima)
         {
             LlegarGrupo(fase, Random.Range(fase.grupoMin, fase.grupoMax + 1));
-            proxima = t + fase.intervalo * Random.Range(0.8f, 1.2f);
+            proxima = t + Intervalo(fase);
         }
     }
+
+    float Intervalo(FaseSpawn fase) =>
+        fase.intervalo * Random.Range(0.8f, 1.2f) * (MultiplicadorIntervalo != null ? Mathf.Clamp(MultiplicadorIntervalo(), 0.2f, 2f) : 1f);
 
     FaseSpawn FaseEn(float t)
     {
@@ -185,8 +192,10 @@ public class SpawnerEstudiantes : MonoBehaviour
     static readonly List<FacultadData> novedades = new List<FacultadData>();
 
     // Cada día llegan las facultades que ya aparecieron (diaAparicion <= hoy), y la nueva del día
-    // sale más seguido. En las fases de una sola facultad (Calma) solo llega la nueva: es el
-    // tutorial implícito del día (GDD 5 y 11).
+    // sale más seguido. En las fases de una sola facultad (Calma) solo llegan las nuevas: es el
+    // tutorial implícito del día (GDD 5 y 11). Si hay varias nuevas (el lunes: Sistemas y Artes)
+    // llegan por turnos, empezando por la que saca el agua (la primera herramienta), para que el
+    // primer colado del juego no sea uno al que el globo no le hace nada.
     FacultadData ElegirFacultad(FaseSpawn fase)
     {
         int hoy = DiaActual;
@@ -199,7 +208,11 @@ public class SpawnerEstudiantes : MonoBehaviour
             if (f.diaAparicion == hoy) novedades.Add(f);
         }
         if (disponibles.Count == 0) return facultades[0];
-        if (novedades.Count > 0 && fase.facultadesActivas <= 1) return novedades[0];
+        if (novedades.Count > 0 && fase.facultadesActivas <= 1)
+        {
+            novedades.Sort((a, b) => (a.counter == TipoHerramienta.Agua ? 0 : 1).CompareTo(b.counter == TipoHerramienta.Agua ? 0 : 1));
+            return novedades[turnoCalma++ % novedades.Count];
+        }
         if (novedades.Count > 0 && Random.value < probabilidadNovedad) return novedades[Random.Range(0, novedades.Count)];
         return disponibles[Random.Range(0, disponibles.Count)];
     }

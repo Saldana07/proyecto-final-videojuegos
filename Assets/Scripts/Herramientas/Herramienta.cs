@@ -126,7 +126,7 @@ public abstract class Herramienta : MonoBehaviour
 
     // Busca un receptor en el collider (o sus padres) y le entrega el impacto.
     // 'yaAlcanzados' evita golpear dos veces al mismo estudiante si tiene varios colliders.
-    protected bool Impactar(Collider col, Vector3 origen, GameObject usuario, HashSet<IReceptorHerramienta> yaAlcanzados = null)
+    protected bool Impactar(Collider col, Vector3 origen, GameObject usuario, HashSet<IReceptorHerramienta> yaAlcanzados = null, bool colateral = false)
     {
         var receptor = col.GetComponentInParent<IReceptorHerramienta>();
         if (receptor == null) return false;
@@ -143,11 +143,58 @@ public abstract class Herramienta : MonoBehaviour
             rompeTratos = datos.rompeTratos,
             marcaEvidencia = datos.marcaEvidencia,
             ralentizar = datos.ralentizar,
+            colateral = colateral,
         });
         Impacto?.Invoke(this, receptor);
         alcanzadosEsteUso++;
         EfectosHerramienta.Chispas(col.bounds.center + Vector3.up * 0.4f, datos.color, 7, 3.5f, 0.45f, datos.materialEfecto);
         return true;
+    }
+
+    // Herramientas de área (grito, salpicadura del globo). Si alcanzó a algún colado con anillo, los
+    // demás (inocentes de la fila, los que ya entraron) son daño colateral y no restan Paciencia:
+    // usar bien la herramienta no castiga. Si no alcanzó a ninguno, solo cuenta el principal (el
+    // golpe directo o el más cercano a 'centro'): un mal uso cuesta una vez, no una por cabeza.
+    // Devuelve a cuántos alcanzó.
+    protected int ImpactarArea(IEnumerable<Collider> cols, Vector3 origen, Vector3 centro, GameObject usuario, Collider principal = null)
+    {
+        var porReceptor = new Dictionary<IReceptorHerramienta, Collider>();
+        if (principal != null)
+        {
+            var rp = principal.GetComponentInParent<IReceptorHerramienta>();
+            if (rp != null) porReceptor[rp] = principal;
+        }
+        foreach (var c in cols)
+        {
+            var r = c != null ? c.GetComponentInParent<IReceptorHerramienta>() : null;
+            if (r != null && !porReceptor.ContainsKey(r)) porReceptor[r] = c;
+        }
+
+        bool hayCulpable = false;
+        foreach (var r in porReceptor.Keys)
+            if (r is Estudiante e && e.Vulnerable) { hayCulpable = true; break; }
+
+        IReceptorHerramienta elegido = null;
+        if (!hayCulpable)
+        {
+            if (principal != null) elegido = principal.GetComponentInParent<IReceptorHerramienta>();
+            float mejor = float.MaxValue;
+            if (elegido == null)
+                foreach (var kv in porReceptor)
+                {
+                    float d = (kv.Value.bounds.center - centro).sqrMagnitude;
+                    if (d < mejor) { mejor = d; elegido = kv.Key; }
+                }
+        }
+
+        int n = 0;
+        foreach (var kv in porReceptor)
+        {
+            bool culpable = kv.Key is Estudiante e && e.Vulnerable;
+            bool colateral = hayCulpable ? !culpable : kv.Key != elegido;
+            if (Impactar(kv.Value, origen, usuario, null, colateral)) n++;
+        }
+        return n;
     }
 
     protected void Sonar(AudioClip clip, Vector3 donde) => Sonar2D(clip, datos.volumen);
