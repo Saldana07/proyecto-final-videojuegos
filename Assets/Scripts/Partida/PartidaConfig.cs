@@ -30,6 +30,25 @@ public class PartidaConfig : ScriptableObject
     public int dignidadExpulsado = 10;
     public int dignidadDesistido = 5;
 
+    [Header("Aliados (GDD 9) · Q abre el menú")]
+    [Tooltip("Dignidad que cuesta cada aliado.")]
+    public int costoSapo = 30;
+    public int costoVendedor = 20;
+    public int costoChismoso = 25;
+    public int costoVigilante = 80;
+    [Tooltip("Sapos a la vez (duran toda la partida).")]
+    public int maxSapos = 2;
+    [Tooltip("Metros alrededor del Sapo en los que marca colados.")]
+    public float radioSapo = 4f;
+    [Tooltip("Segundos que el vendedor de tinto bloquea el paso.")]
+    public float duracionVendedor = 15f;
+    public float duracionChismoso = 20f;
+    [Tooltip("Metros alrededor del chismoso en los que la Vergüenza sube más.")]
+    public float radioChismoso = 3.5f;
+    public float multiplicadorChismoso = 1.5f;
+    [Tooltip("Metros alrededor del vigilante en los que saca a los colados.")]
+    public float radioVigilante = 6f;
+
     [Header("Resultados (GDD 10)")]
     [Tooltip("Puntos de Efectividad que resta cada falso positivo.")]
     public float penalEfectividadPorFalso = 5f;
